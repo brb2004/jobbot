@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, type Api, type Match, type ResumeInfo } from './api'
 import { LinksBar } from './Links'
-import { Outreach } from './Outreach'
+import { companyName as company } from './outreach'
 
 const BADGE: Record<string, string> = {
   'Strong match': 'bg-green-100 text-green-800',
@@ -19,7 +19,6 @@ function Skills({ label, items }: { label: string; items: string[] }) {
   )
 }
 
-const company = (c: string | null) => (c ? (/[A-Z\s]/.test(c) ? c : c.charAt(0).toUpperCase() + c.slice(1)) : null)
 const skillCount = (d: Match['detail']) => {
   const total = (d?.met.length ?? 0) + (d?.partial?.length ?? 0) + (d?.missing.length ?? 0)
   return total ? `${d?.met.length ?? 0} of ${total} skills` : null
@@ -36,7 +35,6 @@ export function Matches({ api, onUpload, onPreferences }:
   const [asking, setAsking] = useState<string | null>(null)
   const [moved, setMoved] = useState<{ m: Match; hidden: boolean } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [reaching, setReaching] = useState<string | null>(null)
 
   const load = (id = pick) => api.matches(id).then(setMatches).catch((e) => setError(message(e)))
   useEffect(() => {
@@ -167,17 +165,9 @@ export function Matches({ api, onUpload, onPreferences }:
                 <button onClick={() => applied(m)} className="rounded-md border border-slate-300 px-3 py-1">Mark applied</button>
               )}
               {asking !== m.job_id && (
-                <button onClick={() => setReaching(reaching === m.job_id ? null : m.job_id)}
-                        aria-expanded={reaching === m.job_id} className="underline">Reach out</button>
-              )}
-              {asking !== m.job_id && (
                 <button onClick={() => hide(m)} className="text-slate-500 underline">Not interested</button>
               )}
             </div>
-            {reaching === m.job_id && (
-              <Outreach api={api} job={{ company: company(m.company) ?? 'your company', title: m.title,
-                                         skills: m.detail?.met ?? [] }} />
-            )}
           </li>
         ))}
       </ol>

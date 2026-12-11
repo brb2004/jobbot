@@ -8,10 +8,11 @@ spec:
   timeZone: {{ $.Values.timeZone }}
   concurrencyPolicy: Forbid                   # never two runs at once (replaces flock)
   successfulJobsHistoryLimit: 2
-  failedJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
       backoffLimit: 1
+      ttlSecondsAfterFinished: 172800
       activeDeadlineSeconds: {{ $job.deadlineSeconds | default 3600 }}   # a hung run can't block later ones
       template:
         metadata: {labels: {app: {{ $name }}, jobbot/db-client: "true", app.kubernetes.io/part-of: jobbot}}

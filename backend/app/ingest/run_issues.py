@@ -25,19 +25,25 @@ async def save(s: AsyncSession, rows: list[dict]) -> None:
     await s.commit()
 
 
+GIVE_UP = 3
+
+
 async def crawl(client: httpx.AsyncClient, s: AsyncSession, now: datetime) -> tuple[int, int]:
-    tagger, saved, failed = default_tagger(), 0, 0
-    for label in LABELS:
-        for language in LANGUAGES:
-            try:
-                nodes = await search(client, search_query(label, language, now))
-            except httpx.HTTPError as e:
-                log.warning("issue search %s / %s failed: %s", label, language, repr(e)[:200])
-                failed += 1
-                continue
-            rows = {r["id"]: r for n in nodes if (r := row(n, tagger, now))}
-            await save(s, list(rows.values()))
-            saved += len(rows)
+    tagger, saved, failed, in_a_row = default_tagger(), 0, 0, 0
+    for label, language in ((label, lang) for label in LABELS for lang in LANGUAGES):
+        if in_a_row >= GIVE_UP:
+            log.warning("issue search: %d failures in a row, stopping early", in_a_row)
+            return saved, failed + 1
+        try:
+            nodes = await search(client, search_query(label, language, now))
+        except httpx.HTTPError as e:
+            log.warning("issue search %s / %s failed: %s", label, language, repr(e)[:200])
+            failed, in_a_row = failed + 1, in_a_row + 1
+            continue
+        in_a_row = 0
+        rows = {r["id"]: r for n in nodes if (r := row(n, tagger, now))}
+        await save(s, list(rows.values()))
+        saved += len(rows)
     return saved, failed
 
 

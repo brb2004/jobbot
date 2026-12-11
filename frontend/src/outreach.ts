@@ -1,6 +1,7 @@
 import type { Links } from './api'
 
 export const NOTE_LIMIT = 300
+export const LINKEDIN = 'https://www.linkedin.com/'
 const PEOPLE = 'https://www.linkedin.com/search/results/people/?keywords='
 export const ROLES = [
   ['Founder', 'founder'],
@@ -48,3 +49,6 @@ export function followUp(f: Facts) {
     'Thanks for your time!',
   ].filter(Boolean).join('\n\n')
 }
+
+export const companyName = (c: string | null) =>
+  c ? (/[A-Z\s]/.test(c) ? c : c.charAt(0).toUpperCase() + c.slice(1)) : null

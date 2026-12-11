@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Api, Links } from './api'
-import { NOTE_LIMIT, ROLES, connectionNote, followUp, searchUrl, type Facts } from './outreach'
+import { LINKEDIN, NOTE_LIMIT, ROLES, connectionNote, followUp, searchUrl, type Facts } from './outreach'
 
 const box = 'mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none'
 
@@ -52,6 +52,8 @@ export function Outreach({ api, job }: { api: Api; job: Omit<Facts, 'links'> }) 
             <a href={searchUrl(job.company, role)} target="_blank" rel="noreferrer" className="underline">{label}</a>
           </span>
         ))}
+        {' · '}
+        <a href={LINKEDIN} target="_blank" rel="noreferrer" className="underline">Open LinkedIn ↗</a>
       </p>
       <Draft key={connectionNote(facts)} label="Connection note" start={connectionNote(facts)} limit={NOTE_LIMIT} />
       <Draft key={followUp(facts)} label="Follow-up message" start={followUp(facts)} />

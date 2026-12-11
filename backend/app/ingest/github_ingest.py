@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime, timedelta
 
@@ -12,6 +13,7 @@ LANGUAGES = (
     "Swift", "Shell",
 )  # fmt: skip
 PAGE, MAX_PAGES = 100, 5
+PAUSE, DEFAULT_WAIT, MAX_WAIT = 2.0, 60, 300
 MIN_STARS, PUSHED_DAYS, UPDATED_DAYS = 25, 60, 90
 log = logging.getLogger(__name__)
 
@@ -73,11 +75,25 @@ def row(node: dict, tagger: Tagger, now: datetime) -> dict | None:
 async def search(client: httpx.AsyncClient, q: str) -> list[dict]:
     nodes, after = [], None
     for _ in range(MAX_PAGES):
-        r = await client.post(API, json={"query": QUERY, "variables": {"q": q, "after": after}})
-        r.raise_for_status()
-        found = r.json().get("data", {}).get("search") or {}
+        found = await _page(client, q, after)
         nodes += found.get("nodes") or []
         if not (found.get("pageInfo") or {}).get("hasNextPage"):
             break
         after = found["pageInfo"]["endCursor"]
     return nodes
+
+
+async def _page(client: httpx.AsyncClient, q: str, after: str | None) -> dict:
+    body = {"query": QUERY, "variables": {"q": q, "after": after}}
+    await asyncio.sleep(PAUSE)
+    r = await client.post(API, json=body)
+    if r.status_code in (403, 429):
+        await asyncio.sleep(wait_for(r))
+        r = await client.post(API, json=body)
+    r.raise_for_status()
+    return r.json().get("data", {}).get("search") or {}
+
+
+def wait_for(r: httpx.Response) -> float:
+    retry = r.headers.get("retry-after")
+    return min(float(retry), MAX_WAIT) if retry and retry.isdigit() else DEFAULT_WAIT

@@ -15,6 +15,17 @@ from app.services.skills_services import default_tagger
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(github_ingest.asyncio, "sleep", sleep)
+    return waits
+
+
 def node(
     n=1, stars=500, pushed_days=3, archived=False, language="Python", title="Add a --json flag to the CLI"
 ):
@@ -100,3 +111,29 @@ async def test_matches_page_lists_issues_in_your_languages(client, session):
     assert [i["id"] for i in found] == [1]
     assert found[0]["have"] == ["Python"] and "FastAPI" in found[0]["missing"]
     assert (await client.get("/issues")).status_code == 401
+
+
+async def test_a_rate_limit_waits_as_told_then_retries(no_waiting):
+    replies = iter(
+        [
+            httpx.Response(403, headers={"retry-after": "42"}),
+            httpx.Response(
+                200, json={"data": {"search": {"pageInfo": {"hasNextPage": False}, "nodes": [node(7)]}}}
+            ),
+        ]
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: next(replies))) as client:
+        nodes = await github_ingest.search(client, "q")
+    assert [n["databaseId"] for n in nodes] == [7] and 42 in no_waiting
+
+
+async def test_repeated_failures_stop_the_crawl_early(session, monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(502)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        saved, failed = await run_issues.crawl(client, session, NOW)
+    assert saved == 0 and failed == run_issues.GIVE_UP + 1 and len(calls) == run_issues.GIVE_UP
