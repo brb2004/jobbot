@@ -18,12 +18,18 @@ CLEARANCE = re.compile(
 )
 GOV_TITLE = re.compile(r"(?<!\w)(?:government|federal|public sector)(?!\w)", re.I)
 
+NUMBER_WORDS = {
+    w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())
+}
+WORD_NUMBER = re.compile(r"(?<!\w)(" + "|".join(NUMBER_WORDS) + r")(?!\w)", re.I)
+
 ROLE = r"(?<!\w)(?:engineer|developer|swe|sde)\s*[-,]?\s*"
 TITLE_YEARS = [
     (re.compile(r"(?<!\w)(principal|distinguished)(?!\w)", re.I), 10),
     (re.compile(r"(?<!\w)staff(?!\w)", re.I), 8),
     (re.compile(r"(?<!\w)(senior|sr\.?|lead)(?!\w)", re.I), 5),
     (re.compile(r"(?<!\w)architect(?!\w)", re.I), 5),
+    (re.compile(r"(?<!\w)(?:mid[- ]?level|intermediate)(?!\w)", re.I), 3),
     (re.compile(ROLE + r"(?:iv|4)(?!\w)", re.I), 6),
     (re.compile(ROLE + r"(?:iii|3)(?!\w)", re.I), 4),
     (re.compile(ROLE + r"(?:ii|2)(?!\w)", re.I), 2),
@@ -31,7 +37,7 @@ TITLE_YEARS = [
 
 
 def years_required(bullets: list[str]) -> int | None:
-    asks = [n for b in bullets for clause in re.split(r"[;,]|\.\s", b) for n in _asks(clause)]
+    asks = [n for b in bullets for clause in re.split(r"[;,]|\.\s", b) for n in _asks(digits(clause))]
     return max(asks) if asks else None
 
 
@@ -41,6 +47,10 @@ def _asks(clause: str) -> list[int]:
     bare = len(re.findall(r"[a-z]{2,}", YEARS.sub("", clause), re.I)) <= 2
     about_work = bare or EXPERIENCE_WORDS.search(clause) is not None
     return [int(m.group(1)) for m in YEARS.finditer(clause) if about_work or LEADS_IN.match(clause, m.end())]
+
+
+def digits(text: str) -> str:
+    return WORD_NUMBER.sub(lambda m: str(NUMBER_WORDS[m.group(1).lower()]), text)
 
 
 def years_from_title(title: str | None) -> int | None:

@@ -8,6 +8,7 @@ from app.services.requirements_services import (
     years_from_pitch,
     years_from_title,
     years_note,
+    years_required,
 )
 from app.services.scoring_services import score_job
 
@@ -98,3 +99,15 @@ def test_guessed_levels_warn_but_never_hide_or_demote():
     plain = score_job(*args)
     assert stated is None
     assert guessed.score == plain.score and guessed.over_years and guessed.years_asked == 5
+
+
+def test_spelled_out_years_count():
+    assert years_required(["Three to five years of experience building production software."]) == 3
+    assert years_required(["At least two years of professional Python experience"]) == 2
+    assert years_required(["You are one of our first engineers"]) is None
+
+
+def test_mid_level_titles_are_mid_level():
+    assert years_from_title("Mid-Level Software Engineer (Clera)") == 3
+    assert years_from_title("Intermediate Backend Developer") == 3
+    assert years_from_title("Software Engineer") is None
