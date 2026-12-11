@@ -1,0 +1,50 @@
+import type { Links } from './api'
+
+export const NOTE_LIMIT = 300
+const PEOPLE = 'https://www.linkedin.com/search/results/people/?keywords='
+export const ROLES = [
+  ['Founder', 'founder'],
+  ['Engineering manager', 'engineering manager'],
+  ['Recruiter', 'recruiter'],
+] as const
+
+export type Facts = { company: string; title: string; skills: string[]; links: Links | null }
+
+export const searchUrl = (company: string, role: string) => PEOPLE + encodeURIComponent(`${company} ${role}`)
+
+const article = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a')
+const showcase = (links: Links | null) => links?.github ?? links?.website ?? null
+
+export function list(items: string[]) {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+}
+
+function note(f: Facts, skills: string[], link: string | null) {
+  const work = skills.length ? ` I work with ${list(skills)}${link ? ` (projects: ${link})` : ''}.` : ''
+  return `Hi! I saw ${f.company} is hiring ${article(f.title)} ${f.title}.${work} ` +
+    'Would you be open to a quick chat about the team?'
+}
+
+export function connectionNote(f: Facts) {
+  const link = showcase(f.links)
+  for (const count of [3, 2, 1, 0])
+    for (const withLink of [link, null]) {
+      const text = note(f, f.skills.slice(0, count), withLink)
+      if (text.length <= NOTE_LIMIT) return text
+    }
+  return note(f, [], null).slice(0, NOTE_LIMIT)
+}
+
+export function followUp(f: Facts) {
+  const link = showcase(f.links)
+  const work = f.skills.length
+    ? `I've been building with ${list(f.skills.slice(0, 4))}${link ? `, and you can see my work at ${link}` : ''}.`
+    : link ? `You can see my work at ${link}.` : ''
+  return [
+    'Hi,',
+    `I came across the ${f.title} opening at ${f.company} and wanted to reach out directly.`,
+    work,
+    'Would you be open to a 15-minute call, or could you point me to the right person on the team?',
+    'Thanks for your time!',
+  ].filter(Boolean).join('\n\n')
+}

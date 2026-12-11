@@ -13,6 +13,20 @@ export interface Preferences {
 
 export type Education = 'none' | 'associate' | 'bachelor' | 'master' | 'phd'
 
+export interface Issue {
+  id: number
+  title: string
+  url: string
+  repo: string
+  stars: number
+  language: string | null
+  labels: string[]
+  comments: number
+  updated_at: string
+  have: string[]
+  missing: string[]
+}
+
 export interface Links {
   linkedin: string | null
   github: string | null
@@ -142,6 +156,7 @@ export function createApi(fetchFn: Fetch = (input, init) => fetch(input, init), 
     getPreferences: () => call<Preferences>('/me/preferences'),
     savePreferences: (p: Preferences) => call<Preferences>('/me/preferences', { method: 'PUT', body: JSON.stringify(p) }),
     getLinks: () => call<Links>('/me/links'),
+    issues: () => call<Issue[]>('/issues'),
     saveLinks: (l: Links) => call<Links>('/me/links', { method: 'PUT', body: JSON.stringify(l) }),
     uploadResume: (file: File, opts: { name?: string; replace?: string } = {}) => {
       const form = new FormData()

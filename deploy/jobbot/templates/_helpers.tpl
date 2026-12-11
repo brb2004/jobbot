@@ -21,6 +21,8 @@
   valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: EMAIL_REPLY_TO, optional: true}}
 - name: NOTIFY_URL
   valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: NOTIFY_URL, optional: true}}
+- name: GITHUB_TOKEN
+  valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: GITHUB_TOKEN, optional: true}}
 - name: COOKIE_SECURE
   value: {{ .Values.app.cookieSecure | quote }}
 - name: TRUST_CF_CONNECTING_IP

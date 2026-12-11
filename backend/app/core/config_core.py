@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     EMAIL_REPLY_TO: str = ""
     APP_URL: str = "https://skillfit.dev"
     NOTIFY_URL: str = ""
+    GITHUB_TOKEN: str = ""
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api } from './api'
 import { CheckEmail } from './CheckEmail'
+import { Contribute } from './Contribute'
 import { Applied } from './Applied'
 import { Feedback } from './Feedback'
 import { Landing } from './Landing'
@@ -18,6 +19,7 @@ import { Verify } from './Verify'
 const PAGES = [
   { path: '/matches', label: 'Matches' },
   { path: '/applied', label: 'Applied' },
+  { path: '/contribute', label: 'Contribute' },
   { path: '/resume', label: 'Resume' },
   { path: '/preferences', label: 'Preferences' },
   { path: '/feedback', label: 'Feedback' },
@@ -98,6 +100,7 @@ function Shell() {
         <Routes>
           <Route path="/matches" element={<Matches api={api} onUpload={() => go('/resume')} onPreferences={() => go('/preferences')} />} />
           <Route path="/applied" element={<Applied api={api} />} />
+          <Route path="/contribute" element={<Contribute api={api} />} />
           <Route path="/feedback" element={<Feedback api={api} />} />
           <Route path="/resume" element={<Upload api={api} onDone={() => go('/matches', 'Resume uploaded. Your matches are updated.')} />} />
           <Route path="/preferences" element={<Preferences api={api} onDirty={setDirty} onSaved={() => go('/matches', 'Preferences saved. Your matches are updated.')}

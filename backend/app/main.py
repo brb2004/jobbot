@@ -14,6 +14,7 @@ from app.api.routes import (
     auth_routes,
     email_routes,
     feedback_routes,
+    issues_routes,
     jobs_routes,
     links_routes,
     matches_routes,
@@ -38,6 +39,7 @@ app = FastAPI(
 )
 app.include_router(preferences_routes.router)
 app.include_router(links_routes.router)
+app.include_router(issues_routes.router)
 app.include_router(auth_routes.router)
 app.include_router(account_routes.router)
 app.include_router(account_routes.account)
