@@ -8,7 +8,8 @@ from app.db.models_db import Issue, Resume
 from app.services.preferences_services import get_for
 from app.services.skills_services import default_tagger
 
-SHOW = 30
+SHOW, PER_REPO, PRIOR, BEGINNER_BONUS = 30, 2, 1, 0.1
+BEGINNER = "good first issue"
 
 
 def fit(issue_skills: set[str], core: set[str], mine: set[str]) -> tuple[float, list[str], list[str]] | None:
@@ -17,7 +18,12 @@ def fit(issue_skills: set[str], core: set[str], mine: set[str]) -> tuple[float, 
     have = sorted(issue_skills & mine)
     if not have:
         return None
-    return len(have) / len(issue_skills), have, sorted(issue_skills - mine)
+    return len(have) / (len(issue_skills) + PRIOR), have, sorted(issue_skills - mine)
+
+
+def rank(issue: Issue, score: float) -> float:
+    beginner = any(label.lower() == BEGINNER for label in issue.labels)
+    return score + (BEGINNER_BONUS if beginner else 0)
 
 
 async def user_skills(s: AsyncSession, user_id: UUID, resume_id: UUID | None) -> set[str]:
@@ -39,9 +45,20 @@ async def for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None
     for issue in (await s.scalars(_candidates(sorted(mine)))).all():
         if found := fit(set(issue.skills), set(issue.core), mine):
             score, have, missing = found
-            picks.append((score, issue.stars, issue, have, missing))
+            picks.append((rank(issue, score), issue.stars, issue, have, missing))
     picks.sort(key=lambda p: (-p[0], -p[1], p[2].id))
-    return [_out(issue, have, missing) for _, _, issue, have, missing in picks[:SHOW]]
+    return [_out(issue, have, missing) for issue, have, missing in _spread(picks)]
+
+
+def _spread(picks: list) -> list:
+    per_repo, out = {}, []
+    for _, _, issue, have, missing in picks:
+        if per_repo.get(issue.repo, 0) < PER_REPO:
+            per_repo[issue.repo] = per_repo.get(issue.repo, 0) + 1
+            out.append((issue, have, missing))
+        if len(out) == SHOW:
+            break
+    return out
 
 
 def _candidates(mine: list[str]):

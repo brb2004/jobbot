@@ -62,7 +62,12 @@ def test_the_search_asks_for_open_unassigned_recent_issues():
 def test_an_issue_in_a_language_you_do_not_know_never_fits():
     assert fit({"Rust", "Docker"}, {"Rust"}, {"Python", "Docker"}) is None
     score, have, missing = fit({"Python", "FastAPI", "Docker"}, {"Python"}, {"Python", "Docker"})
-    assert (have, missing) == (["Docker", "Python"], ["FastAPI"]) and round(score, 2) == 0.67
+    assert (have, missing) == (["Docker", "Python"], ["FastAPI"]) and score == 0.5
+    one, two = (
+        fit({"Python"}, {"Python"}, {"Python"}),
+        fit({"Python", "Docker"}, {"Python"}, {"Python", "Docker"}),
+    )
+    assert one[0] < two[0]
 
 
 def github(pages: list[list[dict]], fail_on: str | None = None):
@@ -137,3 +142,22 @@ async def test_repeated_failures_stop_the_crawl_early(session, monkeypatch):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         saved, failed = await run_issues.crawl(client, session, NOW)
     assert saved == 0 and failed == run_issues.GIVE_UP + 1 and len(calls) == run_issues.GIVE_UP
+
+
+async def test_one_repo_cannot_fill_the_page_and_beginner_issues_rank_first(client, session):
+    user = User(
+        id=uuid4(), email=f"{uuid4().hex[:8]}@spread.test", hashed_password="x", email_verified_at=NOW
+    )
+    session.add(user)
+    session.add(Resume(user_id=user.id, name="r", skills=["Python"]))
+    tagger = default_tagger()
+    for n in range(1, 6):
+        issue = row(node(n, title="Fix a typo"), tagger, NOW)
+        session.add(Issue(**issue | {"labels": ["help wanted"]}))
+    other = row(node(9, title="Fix a typo"), tagger, NOW) | {"repo": "small/project", "stars": 40}
+    session.add(Issue(**other))
+    await session.flush()
+    headers = {"Authorization": f"Bearer {create_access_token(str(user.id))}"}
+    found = (await client.get("/issues", headers=headers)).json()
+    assert found[0]["repo"] == "small/project"
+    assert [i["repo"] for i in found].count("o/r") == 2
