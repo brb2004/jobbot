@@ -1,0 +1,13 @@
+[
+  {"name": "horizon3", "expect": {"level": ["senior", "staff_plus"], "workplace": "remote",
+                                  "remote_countries": {"has": "US"}, "degree_required": false}},
+  {"name": "ramp", "expect": {"workplace": "hybrid", "degree_required": false}},
+  {"name": "tailscale", "expect": {"workplace": "remote", "remote_countries": {"has": "US"},
+                                   "level": ["mid", "senior"], "degree_required": false}},
+  {"name": "elevenlabs", "expect": {"min_years": [null, 0], "workplace": "remote", "degree_required": false}},
+  {"name": "ensono", "expect": {"min_years": 5, "workplace": "remote", "remote_countries": {"has": "US"},
+                                "level": ["mid", "senior"]}},
+  {"name": "clera", "expect": {"min_years": 3, "level": "mid"}},
+  {"name": "speechify", "expect": {"workplace": "remote", "remote_countries": {"has": "IN"},
+                                   "level": ["entry", "mid", "unknown"]}}
+]
