@@ -10,7 +10,7 @@ variable "name" {
 
 variable "github_repo" {
   type    = string
-  default = "brb2004/jobbot"
+  default = "brb2004@85084442/jobbot@1439643506"
 }
 
 variable "image_tag" {
