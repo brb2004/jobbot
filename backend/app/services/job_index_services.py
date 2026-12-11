@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models_db import Job
+from app.db.models_db import Job, JobFact
+from app.services import facts_index_services as facts_rules
 from app.services.locations_services import scoped_location
 from app.services.pay_level_services import years_from_pay
 from app.services.requirements_services import (
@@ -60,21 +61,22 @@ class JobIndex:
     built_at: float = 0.0
 
 
-def _years(row) -> tuple[int | None, str]:
+def _years(row, fact=None) -> tuple[int | None, str]:
     bullets = row.requirements or []
     found = (
+        ("facts", lambda: facts_rules.stated_years(fact)),
         ("requirements", lambda: years_required(bullets)),
         ("title", lambda: years_from_title(row.title)),
+        ("facts_level", lambda: facts_rules.level_years(fact)),
         ("pitch", lambda: years_from_pitch(bullets)),
         ("experienced", lambda: experienced_pitch(bullets)),
-        (
-            "pay",
-            lambda: years_from_pay(
-                row.title, getattr(row, "salary_min", None), getattr(row, "salary_currency", None)
-            ),
-        ),
-    )
+        ("pay", lambda: years_from_pay(row.title, getattr(row, "salary_min", None), getattr(row, "salary_currency", None))),
+    )  # fmt: skip
     return next(((y, src) for src, fn in found if (y := fn()) is not None), (None, "title"))
+
+
+def _where(row, fact) -> str | None:
+    return facts_rules.location(fact, scoped_location(row.title, row.location))
 
 
 def _title_skills(rows) -> dict:
@@ -90,12 +92,12 @@ def soft_years(idx) -> set:
     return {j for j, src in idx.years_src.items() if src in SOFT}
 
 
-def build_job_index(rows, fingerprint: tuple = ()) -> JobIndex:
-    rows = [r for r in rows if r.skills]
+def build_job_index(rows, fingerprint: tuple = (), facts: dict | None = None) -> JobIndex:
+    rows, facts = [r for r in rows if r.skills], facts or {}
     skills = {r.id: set(r.skills) for r in rows}
-    years = {r.id: _years(r) for r in rows}
+    years = {r.id: _years(r, facts.get(r.id)) for r in rows}
     return JobIndex(
-        jobs=[JobRow(r.id, r.board, r.title, scoped_location(r.title, r.location)) for r in rows],
+        jobs=[JobRow(r.id, r.board, r.title, _where(r, facts.get(r.id))) for r in rows],
         skills=skills,
         weights=idf_weights(list(skills.values())),
         index=build_index(skills),
@@ -106,7 +108,9 @@ def build_job_index(rows, fingerprint: tuple = ()) -> JobIndex:
         clearance={r.id: needs_clearance(r.title, r.requirements or []) for r in rows},
         core=_title_skills(rows),
         pay={r.id: int(r.salary_min) for r in rows if years[r.id][1] == "pay"},
-        degree={r.id: r.degree for r in rows if getattr(r, "degree", None)},
+        degree={
+            r.id: d for r in rows if (d := facts_rules.degree(facts.get(r.id), getattr(r, "degree", None)))
+        },
         fingerprint=fingerprint,
         built_at=time.monotonic(),
     )
@@ -114,13 +118,15 @@ def build_job_index(rows, fingerprint: tuple = ()) -> JobIndex:
 
 async def fresh_index(s: AsyncSession, fingerprint: tuple = ()) -> JobIndex:
     rows = (await s.execute(_ROWS)).all()
-    return await asyncio.to_thread(build_job_index, rows, fingerprint)
+    facts = {f.job_id: f for f in (await s.scalars(select(JobFact))).all()}
+    return await asyncio.to_thread(build_job_index, rows, fingerprint, facts)
 
 
 async def _fingerprint(s: AsyncSession) -> tuple:
     ids_hash = func.coalesce(func.sum(func.hashtext(cast(Job.id, String))), 0)
     n, h = (await s.execute(select(func.count(), ids_hash).where(*OPEN))).one()
-    return (n, int(h), default_tagger().version)
+    read = await s.scalar(select(func.count()).select_from(JobFact))
+    return (n, int(h), read, default_tagger().version)
 
 
 _cached: JobIndex | None = None

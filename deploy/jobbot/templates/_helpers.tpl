@@ -23,6 +23,10 @@
   valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: NOTIFY_URL, optional: true}}
 - name: GITHUB_TOKEN
   valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: GITHUB_TOKEN, optional: true}}
+- name: OLLAMA_URL
+  value: {{ .Values.ollama.url | quote }}
+- name: OLLAMA_MODEL
+  value: {{ .Values.ollama.model | quote }}
 - name: COOKIE_SECURE
   value: {{ .Values.app.cookieSecure | quote }}
 - name: TRUST_CF_CONNECTING_IP

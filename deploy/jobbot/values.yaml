@@ -34,11 +34,19 @@ backups:
     keepDays: 14
 
 timeZone: America/Chicago
+ollama:
+  url: ""
+  model: qwen3:8b
+
 cronjobs:
   pipeline:
     schedule: "13 2 */2 * *"        # crawl + match every 2 days, 2:13am
     deadlineSeconds: 7200           # first big crawl took ~20 min; 2 h means something is stuck
     command: ["sh", "-c", "python -m app.ingest.run_ingest && python -m app.services.run_matching 20"]
+  facts:
+    schedule: "7 3 * * *"
+    deadlineSeconds: 7200
+    command: ["sh", "-c", "python -m app.services.run_facts && python -m app.services.run_matching 20"]
   issues:
     schedule: "41 5 */2 * *"
     deadlineSeconds: 1800

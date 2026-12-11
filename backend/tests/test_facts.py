@@ -6,6 +6,17 @@ from app.services.facts_services import JobFacts, extract, invented
 from app.services.run_facts_eval import EVALS, right, score
 
 
+def test_trimmed_or_reformatted_quotes_are_not_invented():
+    posting = "Location Type\n\nRemote\n\nWe're looking for a Senior/Staff Offensive Security Software Engineer with"
+    facts = JobFacts(
+        evidence=["Location Type: Remote", "We're looking for a Senior/Staff Offensive Security..."]
+    )
+    assert invented(facts, posting) == []
+    assert invented(JobFacts(evidence=["We are looking for a Senior"]), posting) == [
+        "We are looking for a Senior"
+    ]
+
+
 def test_quotes_not_in_the_posting_are_caught():
     facts = JobFacts(evidence=["5–8 years of experience", "full-stack development and agile"])
     assert invented(facts, "We need 5–8   years of experience in software.") == [

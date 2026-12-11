@@ -7,5 +7,6 @@ backups:
   enabled: false
 cronjobs:
   digest: null
+  facts: null
   pipeline:
     schedule: "43 3 * * 0"

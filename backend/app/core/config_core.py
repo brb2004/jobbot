@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     APP_URL: str = "https://skillfit.dev"
     NOTIFY_URL: str = ""
     GITHUB_TOKEN: str = ""
+    OLLAMA_URL: str = ""
+    OLLAMA_MODEL: str = "qwen3:8b"
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod

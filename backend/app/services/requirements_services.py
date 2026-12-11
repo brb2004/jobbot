@@ -93,8 +93,8 @@ def years_note(detail: dict) -> str | None:
     level = "senior" if y >= 5 else "mid"
     if detail.get("years_source") == "title":
         return f"{level}-level title (~{y}+ years)"
-    if detail.get("years_source") == "pitch":
-        return f"{level}-level role (~{y}+ years)"
+    if detail.get("years_source") in ("pitch", "facts_level"):
+        return "entry-level role" if y == 0 else f"{level}-level role (~{y}+ years)"
     if detail.get("years_source") == "experienced":
         return f"asks for an experienced hire (~{y}+ years)"
     if detail.get("years_source") == "pay":

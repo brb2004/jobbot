@@ -1,7 +1,8 @@
+import re
 from typing import Literal
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 PROMPT = """You read job postings and fill in facts. Use only what the posting says. Never guess.
 - min_years: the minimum years of experience the posting asks for, as a number. Spelled-out numbers count.
@@ -10,6 +11,7 @@ PROMPT = """You read job postings and fill in facts. Use only what the posting s
 - degree_required: true only if a degree is required with no "or equivalent experience" alternative.
 - workplace: remote, hybrid or onsite. unknown if not stated.
 - remote_countries: two-letter country codes of where a remote hire may live, only if the posting says so.
+  If a remote role says where the hire must be based (in the title or text), use that country.
 - evidence: up to 4 short quotes copied exactly from the posting that support your answers."""
 
 
@@ -20,6 +22,16 @@ class JobFacts(BaseModel):
     workplace: Literal["remote", "hybrid", "onsite", "unknown"] = "unknown"
     remote_countries: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
+
+    @field_validator("min_years")
+    @classmethod
+    def _sane_years(cls, v):
+        return v if v is None or 0 <= v <= 20 else None
+
+    @field_validator("remote_countries")
+    @classmethod
+    def _codes(cls, v):
+        return sorted({c.strip().upper() for c in v if len(c.strip()) == 2})
 
 
 async def extract(client: httpx.AsyncClient, url: str, model: str, posting: str) -> JobFacts:
@@ -33,6 +45,10 @@ async def extract(client: httpx.AsyncClient, url: str, model: str, posting: str)
     return JobFacts.model_validate_json(r.json()["message"]["content"])
 
 
+def words(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+
+
 def invented(facts: JobFacts, posting: str) -> list[str]:
-    flat = " ".join(posting.split()).lower()
-    return [q for q in facts.evidence if " ".join(q.split()).lower() not in flat]
+    flat = f" {words(posting)} "
+    return [q for q in facts.evidence if f" {words(q.rstrip('.… '))} " not in flat]
