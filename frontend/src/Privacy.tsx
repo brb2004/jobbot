@@ -2,7 +2,8 @@ const SECTIONS: [string, string[]][] = [
   ['What we store', [
     'Your email address and a one-way hash of your password. The password itself is never stored.',
     'The text of the resume you upload and the skills found in it.',
-    'Your preferences (titles, locations, years of experience) and your match results.',
+    'Your preferences (titles, locations, years of experience, education) and your match results.',
+    'Any LinkedIn, GitHub or website links you add, so you can copy them into applications.',
   ]],
   ['What we use it for', [
     'Matching you to job postings and emailing you your top matches each week. Nothing else.',
@@ -11,7 +12,7 @@ const SECTIONS: [string, string[]][] = [
   ]],
   ['Who else touches it', [
     'Cloudflare carries traffic to the site and handles the secure (HTTPS) connection.',
-    'Google (Gmail) delivers our emails, so it sees your address and the email content.',
+    'Resend delivers our emails, so it sees your address and the email content.',
     'The server is in Texas. Its logs include IP addresses, used only to block abuse such as password guessing.',
   ]],
   ['Cookies', [
@@ -30,7 +31,7 @@ export function Privacy() {
       <article className="mx-auto max-w-2xl space-y-6 rounded-xl bg-white p-6 shadow">
         <header>
           <h1 className="text-2xl font-semibold">Privacy</h1>
-          <p className="text-sm text-slate-500">Last updated November 10, 2026</p>
+          <p className="text-sm text-slate-500">Last updated November 16, 2026</p>
         </header>
         {SECTIONS.map(([title, lines]) => (
           <section key={title}>

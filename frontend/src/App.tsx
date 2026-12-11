@@ -4,6 +4,7 @@ import { api } from './api'
 import { CheckEmail } from './CheckEmail'
 import { Applied } from './Applied'
 import { Feedback } from './Feedback'
+import { Landing } from './Landing'
 import { Login } from './Login'
 import { Matches } from './Matches'
 import { Preferences } from './Preferences'
@@ -65,13 +66,15 @@ function Shell() {
                    onDone={() => { navigate('/matches', { replace: true }); restore() }} />
   if (location.pathname === '/reset')
     return <Reset api={api} token={location.hash.slice(1)}
-                  onDone={() => { setStatus('out'); navigate('/', { replace: true }) }} />
+                  onDone={() => { setStatus('out'); navigate('/login', { replace: true }) }} />
 
   if (status === 'checking') return <p className="p-6 text-slate-600">Loading…</p>
+  if (status === 'out' && location.pathname === '/')
+    return <Landing onSignup={() => navigate('/signup')} onLogin={() => navigate('/login')} />
   if (status === 'out')
     return location.pathname === '/signup'
       ? <Signup api={api} onConfirmed={() => { navigate('/matches', { replace: true }); restore() }}
-                onLogin={() => navigate('/')} />
+                onLogin={() => navigate('/login')} />
       : <Login api={api} onDone={refresh} onSignup={() => navigate('/signup')} />
   if (status === 'unconfirmed')
     return <CheckEmail api={api} email={email} onConfirmed={refresh} onLogout={logout} />
