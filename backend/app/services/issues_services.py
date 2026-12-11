@@ -1,3 +1,4 @@
+import unicodedata
 from uuid import UUID
 
 from sqlalchemy import func, or_, select
@@ -10,6 +11,7 @@ from app.services.skills_services import default_tagger
 
 SHOW, PER_REPO, PRIOR, BEGINNER_BONUS = 30, 2, 1, 0.1
 BEGINNER = "good first issue"
+MIN_STARS = 100
 
 
 def fit(issue_skills: set[str], core: set[str], mine: set[str]) -> tuple[float, list[str], list[str]] | None:
@@ -19,6 +21,10 @@ def fit(issue_skills: set[str], core: set[str], mine: set[str]) -> tuple[float, 
     if not have:
         return None
     return len(have) / (len(issue_skills) + PRIOR), have, sorted(issue_skills - mine)
+
+
+def readable(title: str) -> bool:
+    return all(c.isascii() or "LATIN" in unicodedata.name(c, "") for c in title if c.isalpha())
 
 
 def rank(issue: Issue, score: float) -> float:
@@ -43,7 +49,7 @@ async def for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None
         return []
     picks = []
     for issue in (await s.scalars(_candidates(sorted(mine)))).all():
-        if found := fit(set(issue.skills), set(issue.core), mine):
+        if readable(issue.title) and (found := fit(set(issue.skills), set(issue.core), mine)):
             score, have, missing = found
             picks.append((rank(issue, score), issue.stars, issue, have, missing))
     picks.sort(key=lambda p: (-p[0], -p[1], p[2].id))
@@ -64,7 +70,7 @@ def _spread(picks: list) -> list:
 def _candidates(mine: list[str]):
     wanted = array(mine)
     in_my_language = or_(func.jsonb_array_length(Issue.core) == 0, Issue.core.has_any(wanted))
-    return select(Issue).where(in_my_language, Issue.skills.has_any(wanted))
+    return select(Issue).where(in_my_language, Issue.skills.has_any(wanted), Issue.stars >= MIN_STARS)
 
 
 def _out(issue: Issue, have: list[str], missing: list[str]) -> dict:

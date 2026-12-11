@@ -42,8 +42,8 @@ export function Contribute({ api }: { api: Api }) {
             <div className="mt-1 flex flex-wrap gap-1">
               {i.labels.map((l) => <span key={l} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{l}</span>)}
             </div>
-            <Skills label="You have" items={i.have} />
-            <Skills label="New to you" items={i.missing} />
+            <Skills label="Project stack you know" items={i.have} />
+            <Skills label="Project stack new to you" items={i.missing} />
           </li>
         ))}
       </ol>

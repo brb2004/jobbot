@@ -9,7 +9,7 @@ from app.core.security_core import create_access_token
 from app.db.models_db import Issue, Resume, User
 from app.ingest import github_ingest, run_issues
 from app.ingest.github_ingest import row, search_query
-from app.services.issues_services import fit
+from app.services.issues_services import fit, readable
 from app.services.skills_services import default_tagger
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
@@ -154,10 +154,16 @@ async def test_one_repo_cannot_fill_the_page_and_beginner_issues_rank_first(clie
     for n in range(1, 6):
         issue = row(node(n, title="Fix a typo"), tagger, NOW)
         session.add(Issue(**issue | {"labels": ["help wanted"]}))
-    other = row(node(9, title="Fix a typo"), tagger, NOW) | {"repo": "small/project", "stars": 40}
+    other = row(node(9, title="Fix a typo"), tagger, NOW) | {"repo": "small/project", "stars": 140}
     session.add(Issue(**other))
     await session.flush()
     headers = {"Authorization": f"Bearer {create_access_token(str(user.id))}"}
     found = (await client.get("/issues", headers=headers)).json()
     assert found[0]["repo"] == "small/project"
     assert [i["repo"] for i in found].count("o/r") == 2
+
+
+def test_titles_mostly_in_another_script_are_skipped():
+    assert readable("Fix a typo in the README")
+    assert readable("Support café and naïve names")
+    assert not readable("清理 datetime.utcnow() 并让 CI 覆盖 Python 3.13")

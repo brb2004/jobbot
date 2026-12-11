@@ -164,6 +164,7 @@ async def retire_dropped(s: AsyncSession, keys: list[str]) -> int:
         await s.execute(
             update(Job)
             .where(Job.closed_at.is_(None), Job.board.is_not(None), Job.board.not_in(keys or ["-"]))
+            .where(Job.board.not_like("hn:%"))
             .values(closed_at=func.now())
         )
     ).rowcount
