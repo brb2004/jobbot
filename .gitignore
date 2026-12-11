@@ -7,3 +7,8 @@ logs/
 !backend/boards.txt
 !backend/skills.txt
 !backend/places.txt
+
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars

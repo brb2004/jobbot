@@ -43,3 +43,31 @@ jobs:
         run: |
           docker logs api || true
           docker logs web || true
+
+  push:
+    needs: build-and-smoke
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-2
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push, tagged with the commit
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          TAG=${GITHUB_SHA::7}
+          docker build -t $REGISTRY/skillfit-api:$TAG backend
+          docker build -t $REGISTRY/skillfit-web:$TAG frontend
+          docker push $REGISTRY/skillfit-api:$TAG
+          docker push $REGISTRY/skillfit-web:$TAG
