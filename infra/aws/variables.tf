@@ -48,7 +48,7 @@ variable "secrets" {
 
 variable "smtp_host" {
   type    = string
-  default = "smtp.gmail.com"
+  default = "smtp.resend.com"
 }
 
 variable "smtp_port" {
