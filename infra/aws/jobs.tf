@@ -35,6 +35,13 @@ variable "jobs" {
       memory   = 2048
       timeout  = 3600
     }
+    funding = {
+      schedule = "cron(31 5 * * ? *)"
+      command  = "python -m app.ingest.run_funding"
+      cpu      = 256
+      memory   = 1024
+      timeout  = 7200
+    }
     feedback = {
       schedule = "rate(5 minutes)"
       command  = "python -m app.services.run_feedback"

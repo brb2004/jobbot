@@ -56,7 +56,8 @@ def _pick(idx: JobIndex, resume: Resume, prefs: Preferences, store: int):
     mine = tagger.expand(set(resume.skills) | typed)
     years = prefs.years_experience if prefs.years_experience is not None else resume.years_detected
     ok = {j.id for j in idx.jobs if allowed(j, prefs) and degree_ok(idx.degree.get(j.id), prefs)}
-    return _top(idx, mine, years, ok - idx.startups, store) + _top(idx, mine, years, ok & idx.startups, store)
+    pools = (ok - idx.startups - idx.funded, ok & idx.startups, ok & idx.funded)
+    return [m for pool in pools for m in _top(idx, mine, years, pool, store)]
 
 
 def _top(idx: JobIndex, mine: set, years, within: set, store: int):

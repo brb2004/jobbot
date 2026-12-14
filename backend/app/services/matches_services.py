@@ -1,10 +1,11 @@
 from uuid import UUID
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models_db import Application, Board, Job, MatchScore, Resume, Startup
-from app.services.startups_services import startup_clause
+from app.db.models_db import Application, Board, Funding, Job, MatchScore, Resume, Startup
+from app.services.startups_services import funded_clause, special_clause, startup_clause
 
 SHOW = 20
 
@@ -44,7 +45,7 @@ def _matches(user_id: UUID, resume_id: UUID | None):
 
 
 async def for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None):
-    stmt = _matches(user_id, await _resume(s, user_id, resume_id)).where(~startup_clause())
+    stmt = _matches(user_id, await _resume(s, user_id, resume_id)).where(~special_clause())
     return (await s.execute(stmt)).all()
 
 
@@ -61,5 +62,26 @@ async def startups_for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | No
         )
         .outerjoin(Startup, Startup.board == Job.board)
         .where(startup_clause())
+    )
+    return (await s.execute(stmt)).all()
+
+
+def _latest_raise():
+    return (
+        select(Funding.board, Funding.company.label("legal_name"), Funding.raised, Funding.filed_on, Funding.cik, Funding.accession)
+        .where(Funding.board.is_not(None))
+        .ext(distinct_on(Funding.board))
+        .order_by(Funding.board, Funding.filed_on.desc())
+        .subquery()
+    )  # fmt: skip
+
+
+async def funded_for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None):
+    f = _latest_raise()
+    stmt = (
+        _matches(user_id, await _resume(s, user_id, resume_id))
+        .add_columns(f.c.legal_name, f.c.raised, f.c.filed_on, f.c.cik, f.c.accession)
+        .join(f, f.c.board == Job.board)
+        .where(funded_clause())
     )
     return (await s.execute(stmt)).all()

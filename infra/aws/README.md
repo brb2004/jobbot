@@ -12,7 +12,7 @@ Cloudflare ──tunnel──▶ ECS task (Fargate, public subnet, no inbound po
                                 ▼
                        RDS Postgres 16 (private subnet, reachable only from the app security group)
 
-EventBridge Scheduler ──▶ one-off Fargate tasks: pipeline, issues, yc, digest, feedback
+EventBridge Scheduler ──▶ one-off Fargate tasks: pipeline, issues, yc, funding, digest, feedback
 ECS task stops with a non-zero exit ──▶ EventBridge rule ──▶ SNS email
 GitHub Actions (OIDC, no stored keys) ──▶ ECR, images tagged with the commit
 ```

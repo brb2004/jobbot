@@ -2,8 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Api, StartupMatch } from './api'
-import { about, peopleLinks } from './outreach'
+import type { Api, FundedMatch, StartupMatch } from './api'
+import { about, money, officerLinks, peopleLinks, raisedLine } from './outreach'
 import { Startups } from './Startups'
 
 afterEach(cleanup)
@@ -16,9 +16,14 @@ const hn: StartupMatch = {
   ...yc, job_id: 'j2', company: 'Acme', source: 'hn', batch: null, team_size: null, one_liner: null, yc_slug: null,
   url: 'https://news.ycombinator.com/item?id=1', contact_email: 'founder@acme.io',
 }
-const fakeApi = (matches: StartupMatch[]) =>
+const funded: FundedMatch = {
+  ...yc, job_id: 'j3', company: 'Acme Robotics', legal_name: 'Acme Robotics, Inc.', raised: 4_200_000,
+  filed_on: '2026-11-20', officers: [{ name: 'Jane Doe', role: 'CEO' }], filing_url: 'https://www.sec.gov/x/',
+}
+const fakeApi = (matches: StartupMatch[], raised: FundedMatch[] = []) =>
   ({
     startups: vi.fn().mockResolvedValue(matches),
+    funded: vi.fn().mockResolvedValue(raised),
     getLinks: vi.fn().mockResolvedValue(null),
     markApplied: vi.fn().mockResolvedValue(undefined),
   }) as unknown as Api
@@ -59,5 +64,24 @@ describe('startups tab', () => {
   it('says when there are no startup matches yet', async () => {
     render(<Startups api={fakeApi([])} />)
     expect(await screen.findByText(/No startup matches yet/)).toBeTruthy()
+  })
+
+  it('writes raises in short money and names the month they were filed', () => {
+    expect([money(4_200_000), money(3_000_000), money(750_000)]).toEqual(['$4.2M', '$3M', '$750K'])
+    expect(raisedLine(funded)).toBe('Raised $4.2M · filed Nov 2026')
+  })
+
+  it('links each officer to a linkedin search and keeps the sec filing', () => {
+    expect(officerLinks(funded, 'Acme Robotics')).toEqual([
+      ['Jane Doe (CEO)', 'https://www.google.com/search?q=%22Jane%20Doe%22%20%22Acme%20Robotics%22%20site%3Alinkedin.com%2Fin'],
+      ['SEC filing', 'https://www.sec.gov/x/'],
+    ])
+  })
+
+  it('switches to the just funded list', async () => {
+    render(<Startups api={fakeApi([yc], [funded])} />)
+    await userEvent.click(screen.getByRole('tab', { name: 'Just funded' }))
+    expect(await screen.findByText('Raised $4.2M · filed Nov 2026')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Jane Doe (CEO)' })).toBeTruthy()
   })
 })

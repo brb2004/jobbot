@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps_api import get_current_user
 from app.core.db_core import get_session
-from app.schemas.matches_schemas import MatchOut, StartupMatchOut
+from app.schemas.matches_schemas import FundedMatchOut, MatchOut, StartupMatchOut
 from app.services import matches_services
 from app.services.seen_services import mark_seen, seen_ids
 
@@ -31,4 +31,11 @@ async def dashboard(resume: UUID | None = None, s=Depends(get_session), user_id=
 async def startups(resume: UUID | None = None, s=Depends(get_session), user_id=Depends(get_current_user)):
     return await _shown(
         s, user_id, await matches_services.startups_for_user(s, user_id, resume), StartupMatchOut
+    )
+
+
+@router.get("/funded", response_model=list[FundedMatchOut])
+async def funded(resume: UUID | None = None, s=Depends(get_session), user_id=Depends(get_current_user)):
+    return await _shown(
+        s, user_id, await matches_services.funded_for_user(s, user_id, resume), FundedMatchOut
     )

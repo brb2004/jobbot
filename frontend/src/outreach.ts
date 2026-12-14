@@ -1,4 +1,4 @@
-import type { Links, StartupMatch } from './api'
+import type { FundedMatch, Links, StartupMatch } from './api'
 
 export const NOTE_LIMIT = 300
 export const LINKEDIN = 'https://www.linkedin.com/'
@@ -68,5 +68,24 @@ export function peopleLinks(m: StartupMatch, company: string): [string, string][
   if (m.source === 'hn' && m.url) found.push(['HN post', m.url])
   if (m.contact_email) found.push([m.contact_email, `mailto:${m.contact_email}`])
   found.push(['Founders on LinkedIn (Google)', GOOGLE + encodeURIComponent(`"${company}" founder site:linkedin.com/in`)])
+  return found
+}
+
+export function money(n: number) {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+  return `$${Math.round(n / 1_000)}K`
+}
+
+export function raisedLine(m: FundedMatch) {
+  const when = m.filed_on ? new Date(`${m.filed_on}T00:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : null
+  return [m.raised ? `Raised ${money(m.raised)}` : 'Raised money', when && `filed ${when}`].filter(Boolean).join(' · ')
+}
+
+export function officerLinks(m: FundedMatch, company: string): [string, string][] {
+  const found: [string, string][] = m.officers.map((o) => [
+    o.role ? `${o.name} (${o.role})` : o.name,
+    GOOGLE + encodeURIComponent(`"${o.name}" "${company}" site:linkedin.com/in`),
+  ])
+  if (m.filing_url) found.push(['SEC filing', m.filing_url])
   return found
 }
