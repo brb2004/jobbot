@@ -12,3 +12,5 @@ logs/
 *.tfstate
 *.tfstate.*
 *.tfvars
+
+tfplan
