@@ -51,7 +51,14 @@ async def for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None
 async def startups_for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None):
     stmt = (
         _matches(user_id, await _resume(s, user_id, resume_id))
-        .add_columns(Startup.batch, Startup.team_size, Startup.one_liner, Job.board.label("board"))
+        .add_columns(
+            Startup.batch,
+            Startup.team_size,
+            Startup.one_liner,
+            Startup.yc_slug,
+            Job.board.label("board"),
+            Job.description,
+        )
         .outerjoin(Startup, Startup.board == Job.board)
         .where(startup_clause())
     )

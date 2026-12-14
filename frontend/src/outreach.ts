@@ -58,3 +58,15 @@ export function about(m: StartupMatch) {
   const size = m.team_size ? `${m.team_size} ${m.team_size === 1 ? 'person' : 'people'}` : null
   return [m.batch ? `YC ${m.batch}` : 'YC', size, m.one_liner].filter(Boolean).join(' · ')
 }
+
+const YC_PAGE = 'https://www.ycombinator.com/companies/'
+const GOOGLE = 'https://www.google.com/search?q='
+
+export function peopleLinks(m: StartupMatch, company: string): [string, string][] {
+  const found: [string, string][] = []
+  if (m.yc_slug) found.push(['Founders on YC', YC_PAGE + encodeURIComponent(m.yc_slug)])
+  if (m.source === 'hn' && m.url) found.push(['HN post', m.url])
+  if (m.contact_email) found.push([m.contact_email, `mailto:${m.contact_email}`])
+  found.push(['Founders on LinkedIn (Google)', GOOGLE + encodeURIComponent(`"${company}" founder site:linkedin.com/in`)])
+  return found
+}

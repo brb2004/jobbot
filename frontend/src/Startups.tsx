@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, type Api, type StartupMatch } from './api'
 import { Outreach } from './Outreach'
-import { about, companyName } from './outreach'
+import { about, companyName, peopleLinks } from './outreach'
 
 function Row({ api, m, onApplied }: { api: Api; m: StartupMatch; onApplied: () => void }) {
   const [open, setOpen] = useState(false)
@@ -23,6 +23,15 @@ function Row({ api, m, onApplied }: { api: Api; m: StartupMatch; onApplied: () =
                   className="rounded-md border border-slate-300 px-3 py-1">Mark applied</button>
         </div>
       </div>
+      <p className="mt-2 text-sm">
+        <span className="font-medium">Find the founders: </span>
+        {peopleLinks(m, company).map(([label, href], i) => (
+          <span key={href}>
+            {i > 0 && ' · '}
+            <a href={href} target="_blank" rel="noreferrer" className="underline">{label}</a>
+          </span>
+        ))}
+      </p>
       {open && <Outreach api={api} job={{ company, title: m.title, skills: m.detail?.met ?? [] }} />}
     </li>
   )

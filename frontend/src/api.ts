@@ -62,6 +62,8 @@ export interface StartupMatch extends Match {
   batch: string | null
   team_size: number | null
   one_liner: string | null
+  yc_slug: string | null
+  contact_email: string | null
 }
 
 export interface Application {

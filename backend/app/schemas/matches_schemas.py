@@ -2,6 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from app.services.contact_services import contact_email
 from app.services.requirements_services import years_note as _years_note
 from app.services.scoring_services import tier as _tier
 
@@ -33,9 +34,16 @@ class StartupMatchOut(MatchOut):
     batch: str | None = None
     team_size: int | None = None
     one_liner: str | None = None
+    yc_slug: str | None = None
     board: str | None = Field(default=None, exclude=True)
+    description: str | None = Field(default=None, exclude=True)
 
     @computed_field
     @property
     def source(self) -> str:
         return "hn" if (self.board or "").startswith("hn:") else "yc"
+
+    @computed_field
+    @property
+    def contact_email(self) -> str | None:
+        return contact_email(self.description) if self.source == "hn" else None
