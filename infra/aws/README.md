@@ -12,7 +12,7 @@ Cloudflare ──tunnel──▶ ECS task (Fargate, public subnet, no inbound po
                                 ▼
                        RDS Postgres 16 (private subnet, reachable only from the app security group)
 
-EventBridge Scheduler ──▶ one-off Fargate tasks: pipeline, issues, digest, feedback
+EventBridge Scheduler ──▶ one-off Fargate tasks: pipeline, issues, yc, digest, feedback
 ECS task stops with a non-zero exit ──▶ EventBridge rule ──▶ SNS email
 GitHub Actions (OIDC, no stored keys) ──▶ ECR, images tagged with the commit
 ```
@@ -27,4 +27,5 @@ terraform init
 terraform apply -var image_tag=$(git rev-parse --short=7 HEAD) -var app_count=1 -var jobs_enabled=true
 ```
 
-State is local (`terraform.tfstate`, gitignored) and holds the database password: keep it off shared drives.
+State lives in an S3 bucket (versioned, encrypted, private) with S3 lock files, so any machine with AWS access can run
+Terraform and two applies can't overlap. The state holds the database password: the bucket must stay private.

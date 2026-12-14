@@ -1,4 +1,4 @@
-import type { Links } from './api'
+import type { Links, StartupMatch } from './api'
 
 export const NOTE_LIMIT = 300
 export const LINKEDIN = 'https://www.linkedin.com/'
@@ -52,3 +52,9 @@ export function followUp(f: Facts) {
 
 export const companyName = (c: string | null) =>
   c ? (/[A-Z\s]/.test(c) ? c : c.charAt(0).toUpperCase() + c.slice(1)) : null
+
+export function about(m: StartupMatch) {
+  if (m.source === 'hn') return 'From Hacker News "Who is hiring?"'
+  const size = m.team_size ? `${m.team_size} ${m.team_size === 1 ? 'person' : 'people'}` : null
+  return [m.batch ? `YC ${m.batch}` : 'YC', size, m.one_liner].filter(Boolean).join(' · ')
+}

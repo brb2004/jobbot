@@ -27,3 +27,15 @@ class MatchOut(BaseModel):
     @property
     def years_note(self) -> str | None:
         return _years_note(self.detail or {})
+
+
+class StartupMatchOut(MatchOut):
+    batch: str | None = None
+    team_size: int | None = None
+    one_liner: str | None = None
+    board: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def source(self) -> str:
+        return "hn" if (self.board or "").startswith("hn:") else "yc"

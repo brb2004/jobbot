@@ -28,6 +28,13 @@ variable "jobs" {
       memory   = 1024
       timeout  = 1800
     }
+    yc = {
+      schedule = "cron(23 4 ? * SUN *)"
+      command  = "python -m app.ingest.run_yc && python -m app.services.run_matching 20"
+      cpu      = 512
+      memory   = 2048
+      timeout  = 3600
+    }
     feedback = {
       schedule = "rate(5 minutes)"
       command  = "python -m app.services.run_feedback"
@@ -51,7 +58,7 @@ resource "aws_ecs_task_definition" "job" {
     operating_system_family = "LINUX"
     cpu_architecture        = "X86_64"
   }
-  container_definitions = jsonencode([{
+  container_definitions = jsonencode([merge(local.base, {
     name             = each.key
     image            = local.image.api
     essential        = true
@@ -60,7 +67,7 @@ resource "aws_ecs_task_definition" "job" {
     secrets          = local.secrets
     linuxParameters  = local.hardened
     logConfiguration = merge(local.logs.api, { options = merge(local.logs.api.options, { awslogs-stream-prefix = each.key }) })
-  }])
+  })])
 }
 
 resource "aws_scheduler_schedule" "job" {

@@ -11,7 +11,8 @@ locals {
   secrets = [for k in concat(["DATABASE_URL", "JWT_SECRET_KEY"], var.secrets) :
   { name = k, valueFrom = "${local.param_arn}/${k}" }]
   probe    = "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/health').status != 200)"
-  hardened = { capabilities = { drop = ["ALL"] }, initProcessEnabled = true }
+  hardened = { capabilities = { add = [], drop = ["ALL"] }, initProcessEnabled = true }
+  base     = { mountPoints = [], volumesFrom = [], systemControls = [], portMappings = [], environment = [] }
   logs = { for c in ["migrate", "api", "web", "tunnel"] : c => {
     logDriver = "awslogs"
     options   = { awslogs-group = aws_cloudwatch_log_group.main.name, awslogs-region = var.region, awslogs-stream-prefix = c }
@@ -40,29 +41,29 @@ resource "aws_ecs_task_definition" "app" {
     cpu_architecture        = "X86_64"
   }
   container_definitions = jsonencode([
-    {
+    merge(local.base, {
       name = "migrate", image = local.image.api, essential = false, command = ["alembic", "upgrade", "head"]
       environment = local.env, secrets = local.secrets, linuxParameters = local.hardened, logConfiguration = local.logs.migrate
-    },
-    {
-      name = "api", image = local.image.api, essential = true, portMappings = [{ containerPort = 8000 }]
+    }),
+    merge(local.base, {
+      name = "api", image = local.image.api, essential = true, portMappings = [{ containerPort = 8000, hostPort = 8000, protocol = "tcp" }]
       environment = local.env, secrets = local.secrets, linuxParameters = local.hardened, logConfiguration = local.logs.api
       dependsOn   = [{ containerName = "migrate", condition = "SUCCESS" }]
       healthCheck = { command = ["CMD", "python", "-c", local.probe], interval = 15, timeout = 5, retries = 4, startPeriod = 60 }
-    },
-    {
-      name = "web", image = local.image.web, essential = true, portMappings = [{ containerPort = 8080 }]
+    }),
+    merge(local.base, {
+      name = "web", image = local.image.web, essential = true, portMappings = [{ containerPort = 8080, hostPort = 8080, protocol = "tcp" }]
       environment = [{ name = "API_UPSTREAM", value = "127.0.0.1:8000" }]
       linuxParameters = local.hardened, logConfiguration = local.logs.web
       dependsOn       = [{ containerName = "api", condition = "HEALTHY" }]
       healthCheck     = { command = ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"], interval = 15, timeout = 5, retries = 4 }
-    },
-    {
+    }),
+    merge(local.base, {
       name = "tunnel", image = var.cloudflared_image, essential = true, command = ["tunnel", "run"]
       secrets         = [{ name = "TUNNEL_TOKEN", valueFrom = "${local.param_arn}/TUNNEL_TOKEN" }]
       linuxParameters = local.hardened, logConfiguration = local.logs.tunnel
       dependsOn       = [{ containerName = "web", condition = "HEALTHY" }]
-    },
+    }),
   ])
 }
 

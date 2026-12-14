@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNaviga
 import { api } from './api'
 import { CheckEmail } from './CheckEmail'
 import { Contribute } from './Contribute'
-import { ReachOut } from './ReachOut'
 import { Applied } from './Applied'
 import { Feedback } from './Feedback'
 import { Landing } from './Landing'
@@ -13,6 +12,7 @@ import { Preferences } from './Preferences'
 import { Privacy } from './Privacy'
 import { Reset } from './Reset'
 import { Signup } from './Signup'
+import { Startups } from './Startups'
 import { Unsubscribe } from './Unsubscribe'
 import { Upload } from './Upload'
 import { Verify } from './Verify'
@@ -20,7 +20,7 @@ import { Verify } from './Verify'
 const PAGES = [
   { path: '/matches', label: 'Matches' },
   { path: '/applied', label: 'Applied' },
-  { path: '/reach-out', label: 'Reach out' },
+  { path: '/startups', label: 'Startups' },
   { path: '/contribute', label: 'Contribute' },
   { path: '/resume', label: 'Resume' },
   { path: '/preferences', label: 'Preferences' },
@@ -102,7 +102,8 @@ function Shell() {
         <Routes>
           <Route path="/matches" element={<Matches api={api} onUpload={() => go('/resume')} onPreferences={() => go('/preferences')} />} />
           <Route path="/applied" element={<Applied api={api} />} />
-          <Route path="/reach-out" element={<ReachOut api={api} />} />
+          <Route path="/startups" element={<Startups api={api} />} />
+          <Route path="/reach-out" element={<Navigate to="/startups" replace />} />
           <Route path="/contribute" element={<Contribute api={api} />} />
           <Route path="/feedback" element={<Feedback api={api} />} />
           <Route path="/resume" element={<Upload api={api} onDone={() => go('/matches', 'Resume uploaded. Your matches are updated.')} />} />

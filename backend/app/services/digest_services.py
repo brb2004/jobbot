@@ -11,6 +11,7 @@ from app.services.digest_render_services import groups, render
 from app.services.matches_services import marked
 from app.services.scoring_services import TIERS, tier  # noqa: F401
 from app.services.seen_services import mark_seen, seen_ids
+from app.services.startups_services import startup_clause
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +23,7 @@ async def matches_for(s: AsyncSession, user_id: UUID) -> list[MatchOut]:
         .join(MatchScore, MatchScore.job_id == Job.id)
         .join(Resume, Resume.id == MatchScore.resume_id)
         .where(Resume.user_id == user_id, Job.closed_at.is_(None), Job.id.not_in(marked(user_id)))
+        .where(~startup_clause())
         .order_by(MatchScore.score.desc())
     )  # fmt: skip
     return [MatchOut.model_validate(r, from_attributes=True) for r in (await s.execute(stmt)).all()]

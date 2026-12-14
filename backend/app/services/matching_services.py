@@ -56,7 +56,11 @@ def _pick(idx: JobIndex, resume: Resume, prefs: Preferences, store: int):
     mine = tagger.expand(set(resume.skills) | typed)
     years = prefs.years_experience if prefs.years_experience is not None else resume.years_detected
     ok = {j.id for j in idx.jobs if allowed(j, prefs) and degree_ok(idx.degree.get(j.id), prefs)}
-    return top_matches(mine, idx.skills, idx.weights, store, index=idx.index, within=ok, dedupe_key=idx.roles,
+    return _top(idx, mine, years, ok - idx.startups, store) + _top(idx, mine, years, ok & idx.startups, store)
+
+
+def _top(idx: JobIndex, mine: set, years, within: set, store: int):
+    return top_matches(mine, idx.skills, idx.weights, store, index=idx.index, within=within, dedupe_key=idx.roles,
                        company=idx.companies, per_company=PER_COMPANY, job_years=idx.years, user_years=years,
                        core=idx.core, soft=job_index_services.soft_years(idx))  # fmt: skip
 

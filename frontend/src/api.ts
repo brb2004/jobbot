@@ -57,6 +57,13 @@ export interface Match {
   new?: boolean
 }
 
+export interface StartupMatch extends Match {
+  source: 'yc' | 'hn'
+  batch: string | null
+  team_size: number | null
+  one_liner: string | null
+}
+
 export interface Application {
   job_id: string
   title: string | null
@@ -184,6 +191,7 @@ export function createApi(fetchFn: Fetch = (input, init) => fetch(input, init), 
       loggedIn = false
     },
     matches: (resumeId?: string) => call<Match[]>(`/dashboard${resumeId ? `?resume=${encodeURIComponent(resumeId)}` : ''}`),
+    startups: () => call<StartupMatch[]>('/dashboard/startups'),
     sendFeedback: (body: { kind: string; message: string }) =>
       call<{ ref: string; detail: string }>('/feedback', { method: 'POST', body: JSON.stringify(body) }),
     applications: () => call<Application[]>('/applications'),

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models_db import Job, JobFact
+from app.db.models_db import Job, JobFact, Startup
 from app.services import facts_index_services as facts_rules
 from app.services.locations_services import scoped_location
 from app.services.pay_level_services import years_from_pay
@@ -18,6 +18,7 @@ from app.services.requirements_services import (
 )
 from app.services.scoring_services import build_index, idf_weights
 from app.services.skills_services import default_tagger
+from app.services.startups_services import is_startup
 from app.services.titles_services import role_key
 
 MAX_AGE_S = 3600
@@ -57,6 +58,7 @@ class JobIndex:
     core: dict = field(default_factory=dict)
     pay: dict = field(default_factory=dict)
     degree: dict = field(default_factory=dict)
+    startups: frozenset = frozenset()
     fingerprint: tuple = ()
     built_at: float = 0.0
 
@@ -92,7 +94,9 @@ def soft_years(idx) -> set:
     return {j for j, src in idx.years_src.items() if src in SOFT}
 
 
-def build_job_index(rows, fingerprint: tuple = (), facts: dict | None = None) -> JobIndex:
+def build_job_index(
+    rows, fingerprint: tuple = (), facts: dict | None = None, yc: frozenset = frozenset()
+) -> JobIndex:
     rows, facts = [r for r in rows if r.skills], facts or {}
     skills = {r.id: set(r.skills) for r in rows}
     years = {r.id: _years(r, facts.get(r.id)) for r in rows}
@@ -111,6 +115,7 @@ def build_job_index(rows, fingerprint: tuple = (), facts: dict | None = None) ->
         degree={
             r.id: d for r in rows if (d := facts_rules.degree(facts.get(r.id), getattr(r, "degree", None)))
         },
+        startups=frozenset(r.id for r in rows if is_startup(r.board, yc)),
         fingerprint=fingerprint,
         built_at=time.monotonic(),
     )
@@ -119,14 +124,16 @@ def build_job_index(rows, fingerprint: tuple = (), facts: dict | None = None) ->
 async def fresh_index(s: AsyncSession, fingerprint: tuple = ()) -> JobIndex:
     rows = (await s.execute(_ROWS)).all()
     facts = {f.job_id: f for f in (await s.scalars(select(JobFact))).all()}
-    return await asyncio.to_thread(build_job_index, rows, fingerprint, facts)
+    yc = frozenset((await s.scalars(select(Startup.board))).all())
+    return await asyncio.to_thread(build_job_index, rows, fingerprint, facts, yc)
 
 
 async def _fingerprint(s: AsyncSession) -> tuple:
     ids_hash = func.coalesce(func.sum(func.hashtext(cast(Job.id, String))), 0)
     n, h = (await s.execute(select(func.count(), ids_hash).where(*OPEN))).one()
     read = await s.scalar(select(func.count()).select_from(JobFact))
-    return (n, int(h), read, default_tagger().version)
+    yc = await s.scalar(select(func.count()).select_from(Startup))
+    return (n, int(h), read, yc, default_tagger().version)
 
 
 _cached: JobIndex | None = None

@@ -3,7 +3,8 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models_db import Application, Board, Job, MatchScore, Resume
+from app.db.models_db import Application, Board, Job, MatchScore, Resume, Startup
+from app.services.startups_services import startup_clause
 
 SHOW = 20
 
@@ -12,12 +13,16 @@ def marked(user_id: UUID):
     return select(Application.job_id).where(Application.user_id == user_id)
 
 
-async def for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None):
-    if resume_id is None:
-        resume_id = await s.scalar(
-            select(Resume.id).where(Resume.user_id == user_id).order_by(Resume.created_at, Resume.id).limit(1)
-        )
-    stmt = (
+async def _resume(s: AsyncSession, user_id: UUID, resume_id: UUID | None) -> UUID | None:
+    if resume_id is not None:
+        return resume_id
+    return await s.scalar(
+        select(Resume.id).where(Resume.user_id == user_id).order_by(Resume.created_at, Resume.id).limit(1)
+    )
+
+
+def _matches(user_id: UUID, resume_id: UUID | None):
+    return (
         select(
             Job.id.label("job_id"),
             Job.title,
@@ -35,5 +40,19 @@ async def for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None
         .where(Job.id.not_in(marked(user_id)))
         .order_by(MatchScore.score.desc(), Job.id)
         .limit(SHOW)
+    )
+
+
+async def for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None):
+    stmt = _matches(user_id, await _resume(s, user_id, resume_id)).where(~startup_clause())
+    return (await s.execute(stmt)).all()
+
+
+async def startups_for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None = None):
+    stmt = (
+        _matches(user_id, await _resume(s, user_id, resume_id))
+        .add_columns(Startup.batch, Startup.team_size, Startup.one_liner, Job.board.label("board"))
+        .outerjoin(Startup, Startup.board == Job.board)
+        .where(startup_clause())
     )
     return (await s.execute(stmt)).all()

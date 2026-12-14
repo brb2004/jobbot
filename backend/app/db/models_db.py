@@ -3,6 +3,7 @@ from app.db.base_db import Base
 from app.db.facts_db import JobFact
 from app.db.issues_db import Issue
 from app.db.jobs_db import Board, Job, MatchScore
+from app.db.startups_db import Startup
 from app.db.users_db import Resume, User
 
 __all__ = [
@@ -17,5 +18,6 @@ __all__ = [
     "MatchScore",
     "Resume",
     "SeenJob",
+    "Startup",
     "User",
 ]
