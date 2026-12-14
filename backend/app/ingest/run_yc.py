@@ -2,12 +2,12 @@ import asyncio
 import logging
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db_core import SessionLocal, engine
-from app.db.models_db import Board, Startup
+from app.db.models_db import Board, Job, Startup
 from app.ingest.yc_ingest import companies, link
 
 log = logging.getLogger(__name__)
@@ -28,7 +28,11 @@ async def tag(client: httpx.AsyncClient, s: AsyncSession) -> tuple[int, int | No
     except (httpx.HTTPError, ValueError) as e:
         log.warning("yc directory download failed: %s", repr(e)[:200])
         return 0, None
-    boards = (await s.execute(select(Board.slug, Board.name))).all()
+    openings = func.count(Job.id).filter(Job.closed_at.is_(None))
+    stmt = (
+        select(Board.slug, Board.name, openings).outerjoin(Job, Job.board == Board.slug).group_by(Board.slug)
+    )
+    boards = (await s.execute(stmt)).all()
     return len(found), await replace(s, link(found, boards))
 
 

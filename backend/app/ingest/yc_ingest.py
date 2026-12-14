@@ -5,6 +5,7 @@ import httpx
 
 URL = "https://yc-oss.github.io/api/companies/all.json"
 MAX_TEAM = 300
+MIN_OPENINGS = 3
 LIVE = {"Active"}
 SEASONS = {"Winter": "W", "Spring": "X", "Summer": "S", "Fall": "F"}
 LONG_BATCH = re.compile(r"^(Winter|Spring|Summer|Fall) (\d{4})$")
@@ -45,12 +46,17 @@ def board_key(slug: str) -> str:
     return norm(next((slug[len(p) :] for p in PREFIXES if slug.startswith(p)), slug))
 
 
-def link(companies: list[dict], boards: list[tuple[str, str | None]]) -> list[dict]:
+def plausible(c: dict, openings: int) -> bool:
+    size = c.get("team_size")
+    return size is None or openings <= max(MIN_OPENINGS, size)
+
+
+def link(companies: list[dict], boards: list[tuple[str, str | None, int]]) -> list[dict]:
     known = lookup(companies)
     rows = []
-    for slug, name in boards:
+    for slug, name, openings in boards:
         c = known.get(board_key(slug)) or known.get(norm(name))
-        if c:
+        if c and plausible(c, openings):
             rows.append(row(slug, c))
     return rows
 

@@ -23,7 +23,12 @@ def test_the_domain_stem_drops_www_and_the_suffix():
 
 
 def test_boards_match_yc_companies_by_slug_name_or_domain():
-    boards = [("ashby:Clera", None), ("getclera", None), ("lever:x", "CLERA"), ("unknown", "Nobody")]
+    boards = [
+        ("ashby:Clera", None, 2),
+        ("getclera", None, 1),
+        ("lever:x", "CLERA", 0),
+        ("unknown", "Nobody", 1),
+    ]
     assert [r["board"] for r in link([CLERA], boards)] == ["ashby:Clera", "getclera", "lever:x"]
     assert link([CLERA], boards)[0] == {
         "board": "ashby:Clera", "name": "Clera", "batch": "W24", "team_size": 12,
@@ -32,7 +37,7 @@ def test_boards_match_yc_companies_by_slug_name_or_domain():
 
 
 def test_big_and_inactive_yc_companies_are_not_startups():
-    assert link([GIANT, GONE], [("stripe", None), ("oldco", None)]) == []
+    assert link([GIANT, GONE], [("stripe", None, 1), ("oldco", None, 1)]) == []
 
 
 async def test_tagging_replaces_last_weeks_startups(session):
@@ -49,3 +54,9 @@ async def test_a_failed_download_keeps_the_startups_we_had(session):
     client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
     assert await tag(client, session) == (0, None)
     assert (await session.scalars(select(Startup.board))).all() == ["ashby:clera"]
+
+
+def test_a_big_company_sharing_a_tiny_yc_startups_name_is_not_tagged():
+    tiny = CLERA | {"name": "Render", "slug": "render", "website": "https://getrender.ai", "team_size": 4}
+    assert link([tiny], [("render", "Render", 40)]) == []
+    assert [r["board"] for r in link([tiny], [("render", "Render", 3)])] == ["render"]
