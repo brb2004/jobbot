@@ -62,6 +62,7 @@ variable "cloudflared_image" {
 }
 
 variable "alert_email" {
-  type    = string
-  default = ""
+  type      = string
+  default   = ""
+  sensitive = true
 }
