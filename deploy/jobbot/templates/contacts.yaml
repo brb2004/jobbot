@@ -67,4 +67,33 @@ spec:
               securityContext: {{- include "jobbot.hardened" . | nindent 16 }}
               volumeMounts: [{name: tmp, mountPath: /tmp}]
           volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: contacts-websites}
+spec:
+  schedule: {{ .Values.contacts.websiteSchedule | quote }}
+  timeZone: {{ .Values.timeZone }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 172800
+      activeDeadlineSeconds: 3600
+      template:
+        metadata: {labels: {app: contacts-websites, jobbot/db-client: "true", app.kubernetes.io/part-of: jobbot}}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: contacts-websites
+              image: "{{ .Values.image.contacts }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["python", "-m", "app.ingest.run_website"]
+              env: {{- include "jobbot.serviceDb" $db | nindent 16 }}
+              resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 256Mi}}
+              securityContext: {{- include "jobbot.hardened" . | nindent 16 }}
+              volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumes: [{name: tmp, emptyDir: {}}]
 {{- end }}

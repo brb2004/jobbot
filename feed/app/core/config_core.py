@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     CONTACTS_TOKEN: str = ""
     FRESH_DAYS: int = 180
     NEW_DAYS: int = 7
+    BRAVE_API_KEY: str = ""
 
 
 @lru_cache

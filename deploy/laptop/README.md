@@ -37,3 +37,17 @@ web ──▶ api ──▶ Postgres (jobbot db)
 
 Each service has its own database user. `contacts` can't open SkillFit's database, and `feed` can only read
 two views in it.
+
+## Finding agencies to sell the feed to
+
+`python -m app.agencies find security` (weekly CronJob `agencies`) finds recruiting agencies two ways:
+
+- **From the crawl:** job boards where many postings say "our client" or "on behalf of a confidential client"
+  and that list security roles. No key needed.
+- **From web search:** Brave Search API queries like "cybersecurity recruiting firm Austin". Needs the key in the
+  `jobbot-search` secret (the up script asks for it once).
+
+Agencies found by search are registered with the contacts service, whose `contacts-websites` job reads each site's
+home, About, Team and Contact pages (obeying robots.txt) for names, titles, LinkedIn profile links, published emails
+and how often the site talks about security. `python -m app.agencies csv` prints the sheet, keeping only agencies
+whose own site is about security (or that the crawl caught posting security roles for clients).

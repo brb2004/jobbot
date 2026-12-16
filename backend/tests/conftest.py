@@ -28,7 +28,7 @@ from app.main import app
 @pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def tables():
     async with engine.begin() as conn:
-        await conn.exec_driver_sql("DROP VIEW IF EXISTS feed_raises, feed_open_jobs")
+        await conn.exec_driver_sql("DROP VIEW IF EXISTS feed_agency_signals, feed_raises, feed_open_jobs")
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
         for view in VIEWS:

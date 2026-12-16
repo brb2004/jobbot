@@ -7,7 +7,7 @@ from app.core.config_core import get_settings
 
 SAFE = re.compile(r"^[A-Za-z0-9]{24,}$")
 NAME = re.compile(r"^[a-z_]{3,30}$")
-FEED_VIEWS = ("feed_open_jobs", "feed_raises")
+FEED_VIEWS = ("feed_open_jobs", "feed_raises", "feed_agency_signals")
 
 
 async def _exists(conn: AsyncConnection, sql: str, name: str) -> bool:

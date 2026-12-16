@@ -107,7 +107,9 @@ async def test_the_feed_role_reads_the_two_feed_views_and_nothing_else():
     finally:
         await reader.close()
     async with engine.connect() as conn:
-        await conn.exec_driver_sql(f"REVOKE ALL ON feed_open_jobs, feed_raises FROM {PROBE}")
+        await conn.exec_driver_sql(
+            f"REVOKE ALL ON feed_open_jobs, feed_raises, feed_agency_signals FROM {PROBE}"
+        )
         await conn.exec_driver_sql(f'REVOKE ALL ON DATABASE "{main}" FROM {PROBE}')
         await conn.exec_driver_sql(f"REVOKE ALL ON SCHEMA public FROM {PROBE}")
         await conn.exec_driver_sql(f"DROP DATABASE {PROBE}")
