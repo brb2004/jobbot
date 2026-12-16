@@ -55,6 +55,10 @@ cronjobs:
     schedule: "23 4 * * 0"
     deadlineSeconds: 3600
     command: ["sh", "-c", "python -m app.ingest.run_yc && python -m app.services.run_matching 20"]
+  funding:
+    schedule: "31 5 * * *"
+    deadlineSeconds: 7200
+    command: ["python", "-m", "app.ingest.run_funding"]
   digest:
     schedule: "7 7 * * 1"           # Monday 7:07am email
     deadlineSeconds: 1800

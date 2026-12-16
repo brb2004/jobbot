@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
@@ -47,3 +48,19 @@ class StartupMatchOut(MatchOut):
     @property
     def contact_email(self) -> str | None:
         return contact_email(self.description) if self.source == "hn" else None
+
+
+class FundedMatchOut(MatchOut):
+    legal_name: str | None = None
+    raised: int | None = None
+    filed_on: date | None = None
+    officers: list[dict] = []
+    cik: str | None = Field(default=None, exclude=True)
+    accession: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def filing_url(self) -> str | None:
+        if not (self.cik and self.accession):
+            return None
+        return f"https://www.sec.gov/Archives/edgar/data/{int(self.cik)}/{self.accession.replace('-', '')}/"

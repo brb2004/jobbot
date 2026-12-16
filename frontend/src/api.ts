@@ -66,6 +66,14 @@ export interface StartupMatch extends Match {
   contact_email: string | null
 }
 
+export interface FundedMatch extends Match {
+  legal_name: string | null
+  raised: number | null
+  filed_on: string | null
+  officers: { name: string; role: string }[]
+  filing_url: string | null
+}
+
 export interface Application {
   job_id: string
   title: string | null
@@ -194,6 +202,7 @@ export function createApi(fetchFn: Fetch = (input, init) => fetch(input, init), 
     },
     matches: (resumeId?: string) => call<Match[]>(`/dashboard${resumeId ? `?resume=${encodeURIComponent(resumeId)}` : ''}`),
     startups: () => call<StartupMatch[]>('/dashboard/startups'),
+    funded: () => call<FundedMatch[]>('/dashboard/funded'),
     sendFeedback: (body: { kind: string; message: string }) =>
       call<{ ref: string; detail: string }>('/feedback', { method: 'POST', body: JSON.stringify(body) }),
     applications: () => call<Application[]>('/applications'),
