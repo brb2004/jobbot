@@ -33,3 +33,25 @@ spec:
   ingress:
     - from: [{podSelector: {matchLabels: {jobbot/db-client: "true"}}}]
       ports: [{port: 5432}]
+{{- if .Values.contacts.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: contacts-from-clients}
+spec:
+  podSelector: {matchLabels: {app: contacts}}
+  ingress:
+    - from: [{podSelector: {matchLabels: {jobbot/contacts-client: "true"}}}]
+      ports: [{port: 8100}]
+{{- end }}
+{{- if .Values.feed.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: feed-from-ingress-controller}
+spec:
+  podSelector: {matchLabels: {app: feed}}
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}}]
+      ports: [{port: 8200}]
+{{- end }}

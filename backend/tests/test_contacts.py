@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.db.models_db import Funding
 from app.ingest.share_ingest import share
 from app.services import contacts_client
-from app.services.run_provision import provision
+from app.services.run_provision import provision, share_views
 from tests.test_funded_matches import _setup
 
 PROBE = "contacts_probe"
@@ -90,3 +90,26 @@ async def test_the_contacts_role_gets_its_own_database_and_no_way_into_skillfits
 async def test_an_unsafe_password_is_refused_before_any_sql_runs():
     with pytest.raises(ValueError):
         await provision(None, "short'; DROP TABLE users;--")
+
+
+async def test_the_feed_role_reads_the_two_feed_views_and_nothing_else():
+    url = os.environ["DATABASE_URL"]
+    engine = create_async_engine(url, isolation_level="AUTOCOMMIT")
+    async with engine.connect() as conn:
+        await provision(conn, PASSWORD, role=PROBE, db=PROBE)
+        await share_views(conn, PROBE)
+    host, main = url.split("@", 1)[1].split("/", 1)[0], url.rsplit("/", 1)[1]
+    reader = await asyncpg.connect(f"postgresql://{PROBE}:{PASSWORD}@{host}/{main}")
+    try:
+        assert await reader.fetchval("SELECT count(*) FROM feed_open_jobs") >= 0
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await reader.fetch("SELECT * FROM users LIMIT 1")
+    finally:
+        await reader.close()
+    async with engine.connect() as conn:
+        await conn.exec_driver_sql(f"REVOKE ALL ON feed_open_jobs, feed_raises FROM {PROBE}")
+        await conn.exec_driver_sql(f'REVOKE ALL ON DATABASE "{main}" FROM {PROBE}')
+        await conn.exec_driver_sql(f"REVOKE ALL ON SCHEMA public FROM {PROBE}")
+        await conn.exec_driver_sql(f"DROP DATABASE {PROBE}")
+        await conn.exec_driver_sql(f"DROP ROLE {PROBE}")
+    await engine.dispose()

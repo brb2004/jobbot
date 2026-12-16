@@ -12,14 +12,16 @@ spec:
   replicas: 1                                 # rate limiter is in-memory: one replica until it moves to Redis
   selector: {matchLabels: {app: api}}
   template:
-    metadata: {labels: {app: api, jobbot/db-client: "true", app.kubernetes.io/part-of: jobbot}}
+    metadata: {labels: {app: api, jobbot/db-client: "true", jobbot/contacts-client: "true", app.kubernetes.io/part-of: jobbot}}
     spec:
       initContainers:
         - name: migrate
           image: {{ include "jobbot.apiImage" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["sh", "-c", "until alembic upgrade head; do echo 'waiting for db...'; sleep 3; done"]
-          env: {{- include "jobbot.appEnv" . | nindent 12 }}
+          command: ["sh", "-c", "until alembic upgrade head && python -m app.services.run_provision; do echo 'waiting for db...'; sleep 3; done"]
+          env:
+            {{- include "jobbot.appEnv" . | nindent 12 }}
+            {{- include "jobbot.provisionEnv" . | nindent 12 }}
           securityContext: {{- include "jobbot.hardened" . | nindent 12 }}
           volumeMounts: [{name: tmp, mountPath: /tmp}]
       containers:

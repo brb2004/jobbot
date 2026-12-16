@@ -16,6 +16,7 @@ jobs:
           docker build -t jobbot-api backend
           docker build -t jobbot-web frontend
           docker build -t jobbot-contacts contacts
+          docker build -t jobbot-feed feed
 
       - name: Start Postgres, API and web on one private network
         run: |

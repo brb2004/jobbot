@@ -44,7 +44,7 @@ resource "aws_ecs_task_definition" "app" {
   container_definitions = jsonencode([
     merge(local.base, {
       name = "migrate", image = local.image.api, essential = false
-      command     = ["sh", "-c", "python -m app.services.run_provision && alembic upgrade head"]
+      command     = ["sh", "-c", "alembic upgrade head && python -m app.services.run_provision"]
       environment = local.env, secrets = concat(local.secrets, [{ name = "CONTACTS_DB_PASSWORD", valueFrom = "${local.param_arn}/CONTACTS_DB_PASSWORD" }]), linuxParameters = local.hardened, logConfiguration = local.logs.migrate
     }),
     merge(local.base, {

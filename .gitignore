@@ -16,3 +16,5 @@ logs/
 tfplan
 !contacts/requirements.txt
 !contacts/requirements-dev.txt
+!feed/requirements.txt
+!feed/requirements-dev.txt

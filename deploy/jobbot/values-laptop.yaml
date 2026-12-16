@@ -1,0 +1,21 @@
+host: localhost
+app:
+  appUrl: http://localhost:8080
+  cookieSecure: "false"
+  trustCfConnectingIp: "false"
+postgres:
+  storage: 5Gi
+backups:
+  enabled: false
+contacts:
+  enabled: true
+feed:
+  enabled: true
+cronjobs:
+  facts: null
+  digest: null
+  feedback: null
+  pipeline:
+    schedule: "13 2 * * *"
+    deadlineSeconds: 7200
+    command: ["sh", "-c", "python -m app.ingest.run_ingest && python -m app.services.run_matching 20"]
