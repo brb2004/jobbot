@@ -1,4 +1,5 @@
 resource "random_password" "db" {
+  keepers = { rotated = "2026-12-15" }
   length  = 40
   special = false
 }
@@ -36,6 +37,7 @@ resource "aws_ssm_parameter" "database_url" {
 }
 
 resource "random_password" "jwt" {
+  keepers = { rotated = "2026-12-15" }
   length  = 64
   special = false
 }
