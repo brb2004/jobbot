@@ -43,6 +43,7 @@ async def test_people_come_back_grouped_by_company_with_their_source(client, ses
                 "role": "CEO",
                 "source": "sec_form_d",
                 "source_url": "https://sec/x/",
+                "profile_url": None,
             }
         ],
         "unknown": [],
@@ -67,3 +68,18 @@ async def test_forgetting_a_company_deletes_its_people(client, session):
 async def test_bad_filing_numbers_are_rejected(client):
     r = await client.put("/companies/x", json=ACME | {"cik": "../etc"}, headers=AUTH)
     assert r.status_code == 422
+
+
+async def test_companies_come_back_with_emails_focus_and_people(client, session):
+    await client.put(
+        "/companies/agency:shield",
+        json={"name": "Shield Talent", "website": "shieldtalent.com"},
+        headers=AUTH,
+    )
+    session.add(Person(company_key="agency:shield", name="Dana Whitfield", role="Founder", source="website",
+                       source_url="https://shieldtalent.com/team", profile_url="https://www.linkedin.com/in/dana/"))  # fmt: skip
+    await session.flush()
+    found = (await client.get("/companies?keys=agency:shield,missing", headers=AUTH)).json()
+    assert list(found) == ["agency:shield"]
+    assert found["agency:shield"]["people"][0]["profile_url"] == "https://www.linkedin.com/in/dana/"
+    assert (found["agency:shield"]["emails"], found["agency:shield"]["topics"]) == ([], {})

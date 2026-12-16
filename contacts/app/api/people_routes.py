@@ -23,6 +23,7 @@ class PersonOut(BaseModel):
     role: str | None
     source: str
     source_url: str
+    profile_url: str | None = None
 
 
 @router.put("/companies/{key}", status_code=204)

@@ -26,6 +26,12 @@ if ! kubectl -n "$NS" get secret jobbot-secrets > /dev/null 2>&1; then
   echo "created jobbot-secrets with fresh random values (never printed)"
 fi
 
+if ! kubectl -n "$NS" get secret jobbot-search > /dev/null 2>&1; then
+  read -rsp "Brave Search API key for finding agencies (Enter to skip): " brave; echo
+  [ -n "$brave" ] && kubectl -n "$NS" create secret generic jobbot-search --from-literal=BRAVE_API_KEY="$brave" > /dev/null
+  unset brave
+fi
+
 helm upgrade --install jobbot deploy/jobbot -n "$NS" -f deploy/jobbot/values-laptop.yaml --set image.tag="$TAG"
 for d in api web contacts feed; do kubectl -n "$NS" rollout status deploy/$d --timeout=300s; done
 
@@ -37,4 +43,7 @@ SkillFit is running on this laptop.
   Raises:      kubectl -n jobbot create job --from=cronjob/funding first-raises
   Feed key:    kubectl -n jobbot exec deploy/feed -- python -m app.customers add "Test agency" security
   Feed:        kubectl -n jobbot port-forward svc/feed 8200   then open http://localhost:8200/feeds/security.csv?key=...
+  Agencies:    kubectl -n jobbot create job --from=cronjob/agencies find-agencies
+               kubectl -n jobbot create job --from=cronjob/contacts-websites read-websites   (after find-agencies)
+               kubectl -n jobbot exec deploy/feed -- python -m app.agencies csv > agencies.csv
 MSG

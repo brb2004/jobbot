@@ -40,9 +40,11 @@ timeZone: America/Chicago
 contacts:
   enabled: false                    # people from public filings, its own database (see contacts/)
   schedule: "41 6 * * *"
+  websiteSchedule: "11 7 * * *"     # reads About/Team/Contact pages of tracked companies, obeys robots.txt
 
 feed:
-  enabled: false                    # agency CSV feed, reads two SkillFit views read-only (see feed/)
+  enabled: false                    # agency CSV feed, reads SkillFit views read-only (see feed/)
+  agencySchedule: "29 8 * * 1"      # find agencies weekly: crawl signals + Brave search (key in secret jobbot-search)
 ollama:
   url: ""
   model: qwen3:8b

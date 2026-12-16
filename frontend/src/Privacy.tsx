@@ -17,6 +17,7 @@ const SECTIONS: [string, string[]][] = [
   ]],
   ['People at hiring companies', [
     'The Startups tab shows the officers a company lists in its public SEC Form D filing: name and title, with a link to the filing.',
+    'We also read the About, Team and Contact pages companies publish on their own websites (following their robots.txt) for the names, titles, LinkedIn links and emails they list there.',
     'These people are not SkillFit users. We keep nothing else about them, in a separate database from user accounts.',
     'To have your name removed, reply to any SkillFit email and we will delete it.',
   ]],

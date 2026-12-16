@@ -18,7 +18,8 @@ from app.db.models_db import Base
 from app.main import app
 
 SOURCE_TABLES = """
-DROP TABLE IF EXISTS feed_open_jobs, feed_raises;
+DROP TABLE IF EXISTS feed_open_jobs, feed_raises, feed_agency_signals;
+CREATE TABLE feed_agency_signals (board text, company text, open_jobs bigint, client_posts bigint, titles text[]);
 CREATE TABLE feed_open_jobs (board text, company text, title text, url text, location text, salary_min float,
   salary_max float, salary_currency text, first_seen_at timestamptz, skills jsonb);
 CREATE TABLE feed_raises (board text, legal_name text, raised bigint, filed_on date, cik text, accession text);
