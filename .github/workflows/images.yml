@@ -15,6 +15,7 @@ jobs:
         run: |
           docker build -t jobbot-api backend
           docker build -t jobbot-web frontend
+          docker build -t jobbot-contacts contacts
 
       - name: Start Postgres, API and web on one private network
         run: |
@@ -109,20 +110,41 @@ jobs:
           aws s3api head-object --bucket skillfit-tfstate-481374028895 --key aws/terraform.tfstate > /dev/null
           echo "TF_VAR_image_tag=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
+      - name: Init
+        run: terraform init -input=false -no-color > init.log || { tail -40 init.log; exit 1; }
+
+      - name: Image registries first, so every image can be pushed before the services need it
+        run: |
+          terraform apply -input=false -no-color -auto-approve \
+            -target='aws_ecr_repository.image' -target='aws_ecr_lifecycle_policy.keep_recent' > registries.log \
+            || { tail -40 registries.log; exit 1; }
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the contacts image
+        working-directory: contacts
+        env:
+          REPO: ${{ steps.ecr.outputs.registry }}/skillfit-contacts
+        run: |
+          aws ecr describe-images --repository-name skillfit-contacts --image-ids imageTag=$TF_VAR_image_tag > /dev/null 2>&1 && exit 0
+          docker build -t $REPO:$TF_VAR_image_tag .
+          docker push $REPO:$TF_VAR_image_tag
+
       - name: Plan
         run: |
-          terraform init -input=false -no-color > init.log || { tail -40 init.log; exit 1; }
           terraform plan -input=false -no-color -out tfplan > plan.log || { tail -40 plan.log; exit 1; }
           grep -E '^(Plan:|No changes)' plan.log | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Never replace the network, the database or the image registry
+      - name: Never replace the network, the database or an image registry
         run: |
           terraform show -json tfplan | jq -e '[.resource_changes[]
             | select(.address | test("^aws_(vpc|db_instance|ecr_repository)\\."))
-            | select(.change.actions | index("delete") or index("create"))] | length == 0'
+            | select((.change.actions | index("delete")) or ((.change.actions | index("create")) and (.address | startswith("aws_ecr") | not)))]
+            | length == 0'
 
       - name: Apply
         run: terraform apply -input=false -no-color tfplan | tail -n 3
 
       - name: Wait for the new version to be serving
-        run: aws ecs wait services-stable --cluster skillfit --services skillfit-app
+        run: aws ecs wait services-stable --cluster skillfit --services skillfit-app skillfit-contacts

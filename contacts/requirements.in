@@ -1,0 +1,10 @@
+# Direct dependencies. requirements.txt is generated from this file, pinned with hashes:
+#   uv pip compile requirements.in --python-version 3.12 --python-platform linux --generate-hashes -o requirements.txt
+fastapi
+uvicorn[standard]
+pydantic-settings
+sqlalchemy[asyncio]
+asyncpg
+alembic
+httpx
+lxml

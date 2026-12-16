@@ -11,3 +11,9 @@ it('says what is stored and how to delete it', () => {
   screen.getByText(/never sent to an AI service/i)
   screen.getByText(/delete account removes your account/i)
 })
+
+it('says which details about people at companies are kept and how to remove them', () => {
+  render(<Privacy />)
+  screen.getByRole('heading', { name: 'People at hiring companies' })
+  screen.getByText(/have your name removed/i)
+})

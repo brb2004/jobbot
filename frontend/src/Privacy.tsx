@@ -13,14 +13,19 @@ const SECTIONS: [string, string[]][] = [
   ['Who else touches it', [
     'Cloudflare carries traffic to the site and handles the secure (HTTPS) connection.',
     'Resend delivers our emails, so it sees your address and the email content.',
-    'The server is in Texas. Its logs include IP addresses, used only to block abuse such as password guessing.',
+    'Amazon Web Services runs the site in its Ohio region. Logs include IP addresses, used only to block abuse such as password guessing.',
+  ]],
+  ['People at hiring companies', [
+    'The Startups tab shows the officers a company lists in its public SEC Form D filing: name and title, with a link to the filing.',
+    'These people are not SkillFit users. We keep nothing else about them, in a separate database from user accounts.',
+    'To have your name removed, reply to any SkillFit email and we will delete it.',
   ]],
   ['Cookies', [
     'One cookie keeps you logged in. No tracking or analytics cookies.',
   ]],
   ['Deleting your data', [
     'Preferences → Delete account removes your account, resume and matches right away.',
-    'Nightly backups are kept for 7 days, so a deleted account is fully gone within a week.',
+    'Database backups are kept for 1 day, so a deleted account is fully gone within a day.',
     'Questions: reply to any SkillFit email.',
   ]],
 ]
@@ -31,7 +36,7 @@ export function Privacy() {
       <article className="mx-auto max-w-2xl space-y-6 rounded-xl bg-white p-6 shadow">
         <header>
           <h1 className="text-2xl font-semibold">Privacy</h1>
-          <p className="text-sm text-slate-500">Last updated November 16, 2026</p>
+          <p className="text-sm text-slate-500">Last updated December 15, 2026</p>
         </header>
         {SECTIONS.map(([title, lines]) => (
           <section key={title}>

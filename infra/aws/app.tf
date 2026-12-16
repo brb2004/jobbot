@@ -7,8 +7,9 @@ locals {
     DOCS_ENABLED           = "false"
     SMTP_HOST              = var.smtp_host
     SMTP_PORT              = var.smtp_port
+    CONTACTS_URL           = "http://contacts.${var.name}.internal:8100"
   } : { name = k, value = v }]
-  secrets = [for k in concat(["DATABASE_URL", "JWT_SECRET_KEY"], var.secrets) :
+  secrets = [for k in concat(["DATABASE_URL", "JWT_SECRET_KEY", "CONTACTS_TOKEN"], var.secrets) :
   { name = k, valueFrom = "${local.param_arn}/${k}" }]
   probe    = "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/health').status != 200)"
   hardened = { capabilities = { add = [], drop = ["ALL"] }, initProcessEnabled = true }
@@ -42,8 +43,9 @@ resource "aws_ecs_task_definition" "app" {
   }
   container_definitions = jsonencode([
     merge(local.base, {
-      name = "migrate", image = local.image.api, essential = false, command = ["alembic", "upgrade", "head"]
-      environment = local.env, secrets = local.secrets, linuxParameters = local.hardened, logConfiguration = local.logs.migrate
+      name = "migrate", image = local.image.api, essential = false
+      command     = ["sh", "-c", "python -m app.services.run_provision && alembic upgrade head"]
+      environment = local.env, secrets = concat(local.secrets, [{ name = "CONTACTS_DB_PASSWORD", valueFrom = "${local.param_arn}/CONTACTS_DB_PASSWORD" }]), linuxParameters = local.hardened, logConfiguration = local.logs.migrate
     }),
     merge(local.base, {
       name = "api", image = local.image.api, essential = true, portMappings = [{ containerPort = 8000, hostPort = 8000, protocol = "tcp" }]
@@ -74,6 +76,8 @@ resource "aws_ecs_service" "app" {
   desired_count          = var.app_count
   launch_type            = "FARGATE"
   enable_execute_command = true
+  wait_for_steady_state  = true
+  depends_on             = [aws_ssm_parameter.contacts]
   network_configuration {
     subnets          = aws_subnet.public[*].id
     security_groups  = [aws_security_group.app.id]

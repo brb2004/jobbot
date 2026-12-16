@@ -14,6 +14,7 @@ from app.core.db_core import SessionLocal, engine
 from app.db.models_db import Board, Funding
 from app.ingest.edgar_ingest import doc_url, filings, index_url, keep, parse
 from app.ingest.resolve_ingest import find_board
+from app.ingest.share_ingest import share
 
 log = logging.getLogger(__name__)
 SEC_PAUSE = 0.15
@@ -89,8 +90,9 @@ async def main(days: int | None) -> None:
             timeout=15, headers={"User-Agent": "skillfit-crawler (github.com/brb2004)"}
         ) as ats:
             boards = await resolve(ats, s)
+        shared = await share(s)
     await engine.dispose()
-    print(f"tech raises saved: {sum(saved)}  job boards found: {boards}")
+    print(f"tech raises saved: {sum(saved)}  job boards found: {boards}  shared with contacts: {shared}")
 
 
 if __name__ == "__main__":
