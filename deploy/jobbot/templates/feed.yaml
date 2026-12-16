@@ -1,0 +1,50 @@
+{{- if .Values.feed.enabled }}
+{{- $db := dict "root" . "key" "FEED_DB_PASSWORD" "role" "feed" "db" "feed" }}
+apiVersion: v1
+kind: Service
+metadata: {name: feed}
+spec:
+  selector: {app: feed}
+  ports: [{port: 8200}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: feed}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: feed}}
+  template:
+    metadata: {labels: {app: feed, jobbot/db-client: "true", jobbot/contacts-client: "true", app.kubernetes.io/part-of: jobbot}}
+    spec:
+      initContainers:
+        - name: migrate
+          image: "{{ .Values.image.feed }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c", "until alembic upgrade head; do echo 'waiting for the feed database...'; sleep 5; done"]
+          env:
+            {{- include "jobbot.serviceDb" $db | nindent 12 }}
+            - name: SOURCE_DATABASE_URL
+              value: "postgresql+asyncpg://feed:$(DB_PASSWORD)@db:5432/jobbot"
+          securityContext: {{- include "jobbot.hardened" . | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      containers:
+        - name: feed
+          image: "{{ .Values.image.feed }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{containerPort: 8200}]
+          env:
+            {{- include "jobbot.serviceDb" $db | nindent 12 }}
+            - name: SOURCE_DATABASE_URL
+              value: "postgresql+asyncpg://feed:$(DB_PASSWORD)@db:5432/jobbot"
+            {{- if .Values.contacts.enabled }}
+            - name: CONTACTS_URL
+              value: "http://contacts:8100"
+            - name: CONTACTS_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: CONTACTS_TOKEN}}
+            {{- end }}
+          readinessProbe: {httpGet: {path: /health, port: 8200}, periodSeconds: 10}
+          resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 256Mi}}
+          securityContext: {{- include "jobbot.hardened" . | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+{{- end }}

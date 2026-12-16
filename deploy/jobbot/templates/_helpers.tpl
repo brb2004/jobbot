@@ -33,6 +33,26 @@
   value: {{ .Values.app.trustCfConnectingIp | quote }}
 - name: DOCS_ENABLED
   value: {{ .Values.app.docsEnabled | quote }}
+{{- if .Values.contacts.enabled }}
+- name: CONTACTS_URL
+  value: "http://contacts:8100"
+- name: CONTACTS_TOKEN
+  valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: CONTACTS_TOKEN}}
+{{- end }}
+{{- end }}
+
+{{- define "jobbot.provisionEnv" -}}
+- name: CONTACTS_DB_PASSWORD
+  valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: CONTACTS_DB_PASSWORD, optional: true}}
+- name: FEED_DB_PASSWORD
+  valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: FEED_DB_PASSWORD, optional: true}}
+{{- end }}
+
+{{- define "jobbot.serviceDb" -}}
+- name: DB_PASSWORD
+  valueFrom: {secretKeyRef: {name: {{ .root.Values.existingSecret }}, key: {{ .key }}}}
+- name: DATABASE_URL
+  value: "postgresql+asyncpg://{{ .role }}:$(DB_PASSWORD)@db:5432/{{ .db }}"
 {{- end }}
 
 {{- define "jobbot.hardened" -}}

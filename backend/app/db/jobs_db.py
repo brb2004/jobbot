@@ -27,6 +27,7 @@ class Job(Base):
     source_updated_at: Mapped[str | None] = mapped_column(String(40))
     skills_version: Mapped[str | None] = mapped_column(String(12))
     degree: Mapped[int | None] = mapped_column(SmallInteger)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
         UniqueConstraint("board", "external_id", name="uq_jobs_board_external"),

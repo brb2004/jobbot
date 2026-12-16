@@ -7,6 +7,7 @@ from app.core.config_core import get_settings
 
 SAFE = re.compile(r"^[A-Za-z0-9]{24,}$")
 NAME = re.compile(r"^[a-z_]{3,30}$")
+FEED_VIEWS = ("feed_open_jobs", "feed_raises")
 
 
 async def _exists(conn: AsyncConnection, sql: str, name: str) -> bool:
@@ -17,7 +18,7 @@ async def provision(
     conn: AsyncConnection, password: str, role: str = "contacts", db: str = "contacts"
 ) -> None:
     if not SAFE.match(password) or not NAME.match(role) or not NAME.match(db):
-        raise ValueError("contacts password must be 24+ letters and digits, names lowercase")
+        raise ValueError("service passwords must be 24+ letters and digits, names lowercase")
     if not await _exists(conn, "SELECT 1 FROM pg_roles WHERE rolname = $1", role):
         await conn.exec_driver_sql(f"CREATE ROLE {role} LOGIN")
     await conn.exec_driver_sql(f"ALTER ROLE {role} WITH LOGIN PASSWORD '{password}'")
@@ -30,16 +31,25 @@ async def provision(
     await conn.exec_driver_sql(f"GRANT CONNECT ON DATABASE {db} TO {role}")
 
 
+async def share_views(conn: AsyncConnection, role: str, views: tuple[str, ...] = FEED_VIEWS) -> None:
+    main = (await conn.exec_driver_sql("SELECT current_database()")).scalar()
+    await conn.exec_driver_sql(f'GRANT CONNECT ON DATABASE "{main}" TO {role}')
+    await conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA public TO {role}")
+    await conn.exec_driver_sql(f"GRANT SELECT ON {', '.join(views)} TO {role}")
+
+
 async def main() -> None:
     settings = get_settings()
-    if not settings.CONTACTS_DB_PASSWORD:
-        print("contacts database: skipped (no password set)")
-        return
     engine = create_async_engine(settings.DATABASE_URL, isolation_level="AUTOCOMMIT")
     async with engine.connect() as conn:
-        await provision(conn, settings.CONTACTS_DB_PASSWORD)
+        if settings.CONTACTS_DB_PASSWORD:
+            await provision(conn, settings.CONTACTS_DB_PASSWORD)
+        if settings.FEED_DB_PASSWORD:
+            await provision(conn, settings.FEED_DB_PASSWORD, role="feed", db="feed")
+            await share_views(conn, "feed")
     await engine.dispose()
-    print("contacts database: ready")
+    print(f"service databases: contacts {'ready' if settings.CONTACTS_DB_PASSWORD else 'skipped'}, "
+          f"feed {'ready' if settings.FEED_DB_PASSWORD else 'skipped'}")  # fmt: skip
 
 
 if __name__ == "__main__":

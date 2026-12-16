@@ -3,6 +3,8 @@ host: skillfit.dev
 image:
   api: jobbot-api
   web: jobbot-web
+  contacts: jobbot-contacts
+  feed: jobbot-feed
   tag: dev
   pullPolicy: IfNotPresent          # minikube: images loaded locally with `minikube image load`
 
@@ -34,6 +36,13 @@ backups:
     keepDays: 14
 
 timeZone: America/Chicago
+
+contacts:
+  enabled: false                    # people from public filings, its own database (see contacts/)
+  schedule: "41 6 * * *"
+
+feed:
+  enabled: false                    # agency CSV feed, reads two SkillFit views read-only (see feed/)
 ollama:
   url: ""
   model: qwen3:8b

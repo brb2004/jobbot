@@ -15,7 +15,7 @@ spec:
       ttlSecondsAfterFinished: 172800
       activeDeadlineSeconds: {{ $job.deadlineSeconds | default 3600 }}   # a hung run can't block later ones
       template:
-        metadata: {labels: {app: {{ $name }}, jobbot/db-client: "true", app.kubernetes.io/part-of: jobbot}}
+        metadata: {labels: {app: {{ $name }}, jobbot/db-client: "true", jobbot/contacts-client: "true", app.kubernetes.io/part-of: jobbot}}
         spec:
           restartPolicy: Never
           containers:

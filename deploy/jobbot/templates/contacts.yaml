@@ -1,0 +1,70 @@
+{{- if .Values.contacts.enabled }}
+{{- $db := dict "root" . "key" "CONTACTS_DB_PASSWORD" "role" "contacts" "db" "contacts" }}
+apiVersion: v1
+kind: Service
+metadata: {name: contacts}
+spec:
+  selector: {app: contacts}
+  ports: [{port: 8100}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: contacts}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: contacts}}
+  template:
+    metadata: {labels: {app: contacts, jobbot/db-client: "true", app.kubernetes.io/part-of: jobbot}}
+    spec:
+      initContainers:
+        - name: migrate
+          image: "{{ .Values.image.contacts }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c", "until alembic upgrade head; do echo 'waiting for the contacts database...'; sleep 5; done"]
+          env: {{- include "jobbot.serviceDb" $db | nindent 12 }}
+          securityContext: {{- include "jobbot.hardened" . | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      containers:
+        - name: contacts
+          image: "{{ .Values.image.contacts }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports: [{containerPort: 8100}]
+          env:
+            {{- include "jobbot.serviceDb" $db | nindent 12 }}
+            - name: SERVICE_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .Values.existingSecret }}, key: CONTACTS_TOKEN}}
+          readinessProbe: {httpGet: {path: /health, port: 8100}, periodSeconds: 10}
+          resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 256Mi}}
+          securityContext: {{- include "jobbot.hardened" . | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: contacts-formd}
+spec:
+  schedule: {{ .Values.contacts.schedule | quote }}
+  timeZone: {{ .Values.timeZone }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 172800
+      activeDeadlineSeconds: 3600
+      template:
+        metadata: {labels: {app: contacts-formd, jobbot/db-client: "true", app.kubernetes.io/part-of: jobbot}}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: contacts-formd
+              image: "{{ .Values.image.contacts }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["python", "-m", "app.ingest.run_formd"]
+              env: {{- include "jobbot.serviceDb" $db | nindent 16 }}
+              resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 256Mi}}
+              securityContext: {{- include "jobbot.hardened" . | nindent 16 }}
+              volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumes: [{name: tmp, emptyDir: {}}]
+{{- end }}

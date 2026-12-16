@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     CONTACTS_URL: str = ""
     CONTACTS_TOKEN: str = ""
     CONTACTS_DB_PASSWORD: str = ""
+    FEED_DB_PASSWORD: str = ""
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod

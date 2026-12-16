@@ -93,6 +93,62 @@ jobs:
       - name: Known vulnerabilities in pinned Python packages
         run: pip-audit -r requirements.txt --require-hashes --disable-pip
 
+  feed:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: feed
+          POSTGRES_PASSWORD: feed123
+          POSTGRES_DB: feed_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U feed"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    defaults:
+      run:
+        working-directory: feed
+
+    env:
+      FEED_TEST_DATABASE_URL: postgresql+asyncpg://feed:feed123@localhost:5432/feed_test
+      FEED_SOURCE_TEST_DATABASE_URL: postgresql+asyncpg://feed:feed123@localhost:5432/feed_source_test
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: feed/requirements-dev.txt
+      - run: pip install --require-hashes -r requirements-dev.txt
+      - name: Second database for the SkillFit views the feed reads
+        run: PGPASSWORD=feed123 psql -h localhost -U feed -d feed_test -c "CREATE DATABASE feed_source_test"
+      - name: Lint and format
+        run: ruff check . && ruff format --check .
+      - name: Migrations build the schema the models describe
+        env:
+          DATABASE_URL: postgresql+asyncpg://feed:feed123@localhost:5432/feed_test
+          SOURCE_DATABASE_URL: postgresql+asyncpg://feed:feed123@localhost:5432/feed_source_test
+        run: alembic upgrade head && alembic check && alembic downgrade base
+      - run: pytest -q
+      - name: Known vulnerabilities in pinned Python packages
+        run: pip-audit -r requirements.txt --require-hashes --disable-pip
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: azure/setup-helm@v4
+      - name: The chart renders for the server, the test site and a laptop
+        run: |
+          helm lint deploy/jobbot
+          helm template jobbot deploy/jobbot > /dev/null
+          helm template jobbot deploy/jobbot -f deploy/jobbot/values-test.yaml > /dev/null
+          helm template jobbot deploy/jobbot -f deploy/jobbot/values-laptop.yaml > /dev/null
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
