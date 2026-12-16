@@ -55,6 +55,7 @@ class FundedMatchOut(MatchOut):
     raised: int | None = None
     filed_on: date | None = None
     officers: list[dict] = []
+    board: str | None = Field(default=None, exclude=True)
     cik: str | None = Field(default=None, exclude=True)
     accession: str | None = Field(default=None, exclude=True)
 

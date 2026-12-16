@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     GITHUB_TOKEN: str = ""
     OLLAMA_URL: str = ""
     OLLAMA_MODEL: str = "qwen3:8b"
+    CONTACTS_URL: str = ""
+    CONTACTS_TOKEN: str = ""
+    CONTACTS_DB_PASSWORD: str = ""
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod

@@ -1,5 +1,5 @@
 resource "aws_ecr_repository" "image" {
-  for_each             = toset(["api", "web"])
+  for_each             = toset(["api", "web", "contacts"])
   name                 = "${var.name}-${each.key}"
   image_tag_mutability = "IMMUTABLE"
   image_scanning_configuration {

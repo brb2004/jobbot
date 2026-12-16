@@ -80,7 +80,9 @@ async def funded_for_user(s: AsyncSession, user_id: UUID, resume_id: UUID | None
     f = _latest_raise()
     stmt = (
         _matches(user_id, await _resume(s, user_id, resume_id))
-        .add_columns(f.c.legal_name, f.c.raised, f.c.filed_on, f.c.cik, f.c.accession)
+        .add_columns(
+            f.c.legal_name, f.c.raised, f.c.filed_on, f.c.cik, f.c.accession, Job.board.label("board")
+        )
         .join(f, f.c.board == Job.board)
         .where(funded_clause())
     )
