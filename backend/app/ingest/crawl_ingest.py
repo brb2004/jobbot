@@ -13,7 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models_db import Board, Job
-from app.ingest.pace_ingest import pace_for
+from app.ingest.pace_ingest import RateLimited, pace_for
 from app.ingest.upsert_ingest import deferred_upsert, inline_upsert, upsert
 
 TRIES = 3
@@ -61,6 +61,8 @@ class CrawlSummary:
 
 async def _get(client: httpx.AsyncClient, url: str, params: dict | None = None) -> httpx.Response:
     pace = pace_for(httpx.URL(url).host)
+    if pace.tired:
+        raise RateLimited(f"{httpx.URL(url).host} keeps rate limiting us; trying again next run")
     for attempt in range(TRIES):
         wait = BACKOFF * 2**attempt
         await pace.wait()
@@ -202,6 +204,8 @@ async def crawl_source(
 async def _fetch(client: httpx.AsyncClient, source: Source, slug: str, named: set[str]):
     try:
         got = await source.fetch_board(client, slug)
+    except RateLimited as e:
+        return slug, None, e, None
     except Exception as e:
         log.warning("%s board %s failed: %s", source.name, slug, repr(e)[:200])
         return slug, None, e, None

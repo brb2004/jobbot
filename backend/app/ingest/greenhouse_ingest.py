@@ -23,6 +23,7 @@ from app.ingest.crawl_ingest import (
 from app.ingest.crawl_ingest import (
     close_missing as _close_missing,
 )
+from app.ingest.pace_ingest import RateLimited, pace_for
 from app.ingest.text_ingest import html_to_text
 
 __all__ = [
@@ -162,6 +163,8 @@ async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurre
         async with sem:
             try:
                 return job, await fetch_details(client, job.board, job.external_id)
+            except RateLimited:
+                return job, None
             except Exception as e:
                 log.warning("details %s/%s failed: %s", job.board, job.external_id, repr(e)[:200])
                 return job, None
@@ -181,4 +184,9 @@ async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurre
             job.requirements, job.skills_version = None, None
             filled += 1
         await s.commit()
+        if pace_for(httpx.URL(API).host).tired:
+            log.warning(
+                "greenhouse keeps rate limiting us; the rest of the descriptions wait for the next run"
+            )
+            break
     return filled
