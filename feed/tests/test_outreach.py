@@ -51,7 +51,7 @@ def test_every_email_says_who_sent_it_where_they_are_and_how_to_stop():
     assert "$200" in body and "PO Box 1, Richardson TX" in body and 'Reply "stop"' in body
     assert compose(1, "Shield Talent", "Jane", "security", "B", "A")[0].startswith("Re: ")
     msg = build(SETTINGS, "jane@shield.com", subject, body, None)
-    assert msg["List-Unsubscribe"] == "<mailto:b@leads.example?subject=stop>"
+    assert msg["List-Unsubscribe"] is None and "http" not in body
 
 
 def test_stop_words_in_a_reply_count_as_opting_out():

@@ -26,7 +26,7 @@ Following up once: happy to send the 5 free {label} rows if they'd help. If you 
 FOOTER = """
 
 {name}
-SkillFit · https://skillfit.dev
+SkillFit
 {address}
 
 Reply "stop" and I won't email you again."""

@@ -17,7 +17,6 @@ def build(settings, to: str, subject: str, body: str, reply_to_id: str | None) -
     msg["To"] = to
     msg["Subject"] = subject
     msg["Message-ID"] = make_msgid(domain=settings.FROM_EMAIL.split("@")[-1])
-    msg["List-Unsubscribe"] = f"<mailto:{settings.FROM_EMAIL}?subject=stop>"
     if reply_to_id:
         msg["In-Reply-To"] = msg["References"] = reply_to_id
     msg.set_content(body)
