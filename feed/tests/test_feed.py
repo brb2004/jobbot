@@ -3,7 +3,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 
 from app.feed.build_feed import build
+from app.feed.csv_feed import COLUMNS
 from app.feed.niches_feed import in_niche
+from app.leads import sheet
 
 TODAY = datetime.now(UTC)
 JOB = text("""INSERT INTO feed_open_jobs (board, company, title, url, location, salary_min, salary_max,
@@ -71,3 +73,7 @@ async def test_startups_hiring_in_the_niche_this_month_are_listed_with_any_recen
         "https://job-boards.greenhouse.io/zeta",
     )
     assert (quiet["raised"], quiet["filing_url"]) == (None, None)
+
+
+async def test_the_lead_sheet_can_be_printed_without_the_web_server(source):
+    assert (await sheet(source, "security")).splitlines()[0].split(",")[0] == COLUMNS[0]

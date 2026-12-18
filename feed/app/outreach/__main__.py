@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import csv
+import re
 import sys
 
 from sqlalchemy import func, select
@@ -50,7 +51,7 @@ async def main(args: argparse.Namespace) -> int:
     if args.command in ("draft", "run") and (gaps := missing(settings)):
         print("set these first: " + ", ".join(gaps), file=sys.stderr)
         return 1
-    skip = {int(i) for i in args.skip.split(",") if i}
+    skip = {int(i) for part in args.skip for i in re.split(r"[,\s]+", part) if i}
     async with SessionLocal() as s:
         steps = {"draft": lambda: make_drafts(s, args.niche, settings), "review": lambda: review(s),
                  "approve": lambda: approve(s, skip), "run": lambda: run(s, args.niche, settings),
@@ -65,5 +66,5 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(prog="python -m app.outreach")
     p.add_argument("command", choices=("draft", "review", "approve", "run", "status"))
     p.add_argument("niche", nargs="?", default="security", choices=tuple(NICHES))
-    p.add_argument("--skip", default="", help="draft ids to leave out of approve, e.g. 3,7")
+    p.add_argument("--skip", nargs="*", default=[], help="draft ids to leave out of approve, e.g. 3,7")
     sys.exit(asyncio.run(main(p.parse_args())))
