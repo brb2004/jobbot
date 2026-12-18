@@ -13,7 +13,7 @@ from app.feed import contacts_feed
 from app.feed.niches_feed import NICHES
 from app.outreach.mail_outreach import replies
 from app.outreach.queue_outreach import approve, clear_drafts, draft, follow_ups, lead, record_replies
-from app.outreach.send_outreach import TO_DRAFT, TO_SEND, missing, send_due
+from app.outreach.send_outreach import TO_DRAFT, TO_SEND, missing, send_due, send_test
 from app.prospects.sheet_prospects import contact_key, keep
 
 
@@ -48,14 +48,17 @@ async def status(s) -> str:
 
 async def main(args: argparse.Namespace) -> int:
     settings = get_settings()
-    needs = {"draft": TO_DRAFT, "run": TO_SEND}.get(args.command, ())
+    needs = {"draft": TO_DRAFT, "run": TO_SEND, "test": TO_SEND}.get(args.command, ())
+    if args.command == "test" and not args.to:
+        print("give the address to send the test to: test --to you@example.com", file=sys.stderr)
+        return 1
     if gaps := missing(settings, needs):
         print("set these first: " + ", ".join(gaps), file=sys.stderr)
         return 1
     skip = {int(i) for part in args.skip for i in re.split(r"[,\s]+", part) if i}
     async with SessionLocal() as s:
         steps = {"draft": lambda: make_drafts(s, args.niche, settings), "review": lambda: review(s),
-                 "approve": lambda: approve(s, skip), "clear": lambda: clear_drafts(s), "run": lambda: run(s, args.niche, settings),
+                 "approve": lambda: approve(s, skip), "clear": lambda: clear_drafts(s), "test": lambda: send_test(s, settings, args.to), "run": lambda: run(s, args.niche, settings),
                  "status": lambda: status(s)}  # fmt: skip
         result = await steps[args.command]()
     await engine.dispose()
@@ -65,7 +68,8 @@ async def main(args: argparse.Namespace) -> int:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(prog="python -m app.outreach")
-    p.add_argument("command", choices=("draft", "review", "approve", "clear", "run", "status"))
+    p.add_argument("command", choices=("draft", "review", "approve", "clear", "test", "run", "status"))
     p.add_argument("niche", nargs="?", default="security", choices=tuple(NICHES))
+    p.add_argument("--to", default="", help="where test sends one draft")
     p.add_argument("--skip", nargs="*", default=[], help="draft ids to leave out of approve, e.g. 3,7")
     sys.exit(asyncio.run(main(p.parse_args())))

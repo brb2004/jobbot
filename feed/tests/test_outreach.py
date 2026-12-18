@@ -152,3 +152,16 @@ async def test_a_reply_stops_the_sequence_and_strangers_are_ignored(session):
     assert await session.scalar(select(Suppressed.reason)) == "opted_out"
     await session.execute(update(Outreach).values(sent_at=datetime.now(UTC) - timedelta(days=7)))
     assert await follow_ups(session, 4, "security", SETTINGS) == 0
+
+
+async def test_a_test_email_goes_only_to_the_given_address_and_changes_nothing(session):
+    from app.outreach.send_outreach import send_test
+
+    await draft(session, [SHIELD], "security", SETTINGS)
+    smtp = FakeSmtp()
+    note = await send_test(session, SETTINGS, "me@example.com", opener=lambda _: smtp)
+    assert [m["To"] for m in smtp.sent] == ["me@example.com"] and smtp.sent[0]["Subject"].startswith(
+        "[TEST] "
+    )
+    assert "nothing was marked sent" in note
+    assert await session.scalar(select(Outreach.status)) == "draft"
