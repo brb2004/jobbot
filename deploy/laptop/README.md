@@ -51,3 +51,24 @@ Agencies found by search are registered with the contacts service, whose `contac
 home, About, Team and Contact pages (obeying robots.txt) for names, titles, LinkedIn profile links, published emails
 and how often the site talks about security. `python -m app.agencies csv` prints the sheet, keeping only agencies
 whose own site is about security (or that the crawl caught posting security roles for clients).
+
+## Emailing the agencies
+
+Use a separate mailbox on a separate domain, not skillfit.dev: cold email that lands in spam would drag down the
+sign-up and digest mail. Google Workspace on a cheap second domain works; make an app password for it.
+
+1. `pwsh deploy\laptop\mail.ps1` (or `deploy/laptop/mail.sh`) saves the mailbox, your name and a postal address in
+   the `jobbot-mail` secret. US law (CAN-SPAM) requires the postal address; a PO box is fine.
+2. `kubectl -n jobbot exec deploy/feed -- python -m app.outreach draft` writes one email per agency that has a
+   published address. Careers and no-reply inboxes are skipped, and nobody is drafted twice.
+3. `kubectl -n jobbot exec deploy/feed -- python -m app.outreach review > drafts.csv` and read them.
+4. `kubectl -n jobbot exec deploy/feed -- python -m app.outreach approve --skip 4,9` approves the rest.
+5. `helm upgrade jobbot deploy/jobbot -n jobbot -f deploy/jobbot/values-laptop.yaml --reuse-values --set feed.outreachEnabled=true`
+   turns on the `outreach` CronJob (Tue–Thu mornings).
+
+Each run checks the inbox for replies first. Anyone who replies is never emailed again by the job, and replies
+saying stop, unsubscribe or "not interested" are recorded as opt-outs. Then it queues one follow-up in the same
+thread for anyone silent after 4 days, and sends at most 20 emails a day, 45–150 seconds apart. One bounce marks
+that email failed and the run moves on. `python -m app.outreach status` shows the counts.
+
+Replies land in your normal inbox; the job never answers them for you.

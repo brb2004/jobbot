@@ -106,9 +106,11 @@ def _fresh_job_index():
 
 @pytest.fixture(autouse=True)
 def _no_retry_sleep(monkeypatch):
-    from app.ingest import crawl_ingest
+    from app.ingest import crawl_ingest, pace_ingest
 
     monkeypatch.setattr(crawl_ingest, "BACKOFF", 0)
+    monkeypatch.setattr(pace_ingest, "FASTEST", 0)
+    pace_ingest.PACES.clear()
 
 
 def user_row(**kw):

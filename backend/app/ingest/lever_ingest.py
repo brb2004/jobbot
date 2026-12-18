@@ -13,6 +13,7 @@ from app.ingest.crawl_ingest import (
     remote_location,
 )
 from app.ingest.text_ingest import html_to_text
+from app.ingest.when_ingest import parse_when
 
 API = "https://api.lever.co/v0/postings"
 PAGE = 100
@@ -54,6 +55,7 @@ def posting(job: dict) -> Posting:
         salary_min=lo,
         salary_max=hi,
         salary_currency=cur,
+        posted_at=parse_when(job.get("createdAt")),
     )
 
 

@@ -12,6 +12,7 @@ from app.ingest.crawl_ingest import (
     remote_location,
 )
 from app.ingest.text_ingest import html_to_text
+from app.ingest.when_ingest import parse_when
 
 API = "https://api.ashbyhq.com/posting-api/job-board"
 log = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ def posting(job: dict) -> Posting:
         salary_min=lo,
         salary_max=hi,
         salary_currency=cur,
+        posted_at=parse_when(job.get("publishedAt")),
     )
 
 

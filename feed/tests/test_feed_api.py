@@ -41,7 +41,7 @@ async def test_officers_from_the_contacts_service_land_in_the_feed(client, sessi
     async def people(boards):
         return {"ashby:acme": [{"name": "Jane Doe", "role": "CEO"}]}
 
-    monkeypatch.setattr("app.api.feed_routes.officers", people)
+    monkeypatch.setattr("app.leads.officers", people)
     rows = list(csv.reader(io.StringIO((await client.get(f"/feeds/security.csv?key={key}")).text)))
     assert rows[1][COLUMNS.index("officers (from filing)")] == "Jane Doe (CEO)"
     assert rows[1][COLUMNS.index("likely contact")] == ""

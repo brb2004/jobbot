@@ -5,6 +5,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import httpx
 from sqlalchemy import func, select, update
@@ -13,7 +14,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models_db import Board, Job
+from app.ingest.pace_ingest import RateLimited, pace_for
 from app.ingest.upsert_ingest import deferred_upsert, inline_upsert, upsert
+from app.ingest.when_ingest import first_seen
 
 TRIES = 3
 BACKOFF = 0.5
@@ -33,6 +36,7 @@ class Posting:
     salary_min: float | None = None
     salary_max: float | None = None
     salary_currency: str | None = None
+    posted_at: datetime | None = None
 
 
 Listing = tuple[list[Posting], list[str]]
@@ -59,14 +63,22 @@ class CrawlSummary:
 
 
 async def _get(client: httpx.AsyncClient, url: str, params: dict | None = None) -> httpx.Response:
+    pace = pace_for(httpx.URL(url).host)
+    if pace.tired:
+        raise RateLimited(f"{httpx.URL(url).host} keeps rate limiting us; trying again next run")
     for attempt in range(TRIES):
         wait = BACKOFF * 2**attempt
+        await pace.wait()
         try:
             r = await client.get(url, params=params)
         except httpx.TransportError:
             if attempt == TRIES - 1:
                 raise
         else:
+            if r.status_code == 429:
+                pace.pushed_back()
+            else:
+                pace.went_through()
             if (r.status_code != 429 and r.status_code < 500) or attempt == TRIES - 1:
                 return r
             with contextlib.suppress(ValueError):
@@ -101,8 +113,9 @@ async def save_name(s: AsyncSession, key: str, name: str) -> None:
     )
 
 
-def _row(key: str, p: Posting) -> dict:
+def _row(key: str, p: Posting, now: datetime) -> dict:
     row = {
+        "first_seen_at": first_seen(p.posted_at, now),
         "board": key,
         "external_id": p.external_id,
         "title": " ".join(p.title.split()),
@@ -122,7 +135,8 @@ def _row(key: str, p: Posting) -> dict:
 
 
 async def save_postings(s: AsyncSession, key: str, postings: list[Posting]) -> int:
-    rows = [_row(key, p) for p in postings]
+    now = datetime.now(UTC)
+    rows = [_row(key, p, now) for p in postings]
     deferred = [r for r in rows if "content_html" not in r]
     inline = [r for r in rows if "content_html" in r]
     new = await upsert(s, deferred_upsert, deferred) + await upsert(s, inline_upsert, inline)
@@ -195,6 +209,8 @@ async def crawl_source(
 async def _fetch(client: httpx.AsyncClient, source: Source, slug: str, named: set[str]):
     try:
         got = await source.fetch_board(client, slug)
+    except RateLimited as e:
+        return slug, None, e, None
     except Exception as e:
         log.warning("%s board %s failed: %s", source.name, slug, repr(e)[:200])
         return slug, None, e, None

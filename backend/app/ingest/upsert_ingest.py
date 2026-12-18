@@ -1,4 +1,4 @@
-from sqlalchemy import case, literal_column
+from sqlalchemy import case, func, literal_column
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ def deferred_upsert(rows: list[dict]):
             "location": stmt.excluded.location,
             "description": case((edited, None), else_=Job.description),
             "source_updated_at": stmt.excluded.source_updated_at,
+            "first_seen_at": func.least(Job.first_seen_at, stmt.excluded.first_seen_at),
             "closed_at": None,
         },
     )
@@ -43,6 +44,7 @@ def inline_upsert(rows: list[dict]):
             "requirements": case((changed, None), else_=Job.requirements),
             "skills_version": case((changed, None), else_=Job.skills_version),
             "source_updated_at": x.source_updated_at,
+            "first_seen_at": func.least(Job.first_seen_at, x.first_seen_at),
             "closed_at": None,
         },
     )

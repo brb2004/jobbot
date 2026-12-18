@@ -89,4 +89,38 @@ spec:
               securityContext: {{- include "jobbot.hardened" . | nindent 16 }}
               volumeMounts: [{name: tmp, mountPath: /tmp}]
           volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: outreach}
+spec:
+  schedule: {{ .Values.feed.outreachSchedule | quote }}
+  timeZone: {{ .Values.timeZone }}
+  suspend: {{ not .Values.feed.outreachEnabled }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 172800
+      activeDeadlineSeconds: 3600
+      template:
+        metadata: {labels: {app: outreach, jobbot/db-client: "true", app.kubernetes.io/part-of: jobbot}}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: outreach
+              image: "{{ .Values.image.feed }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command: ["python", "-m", "app.outreach", "run", "security"]
+              envFrom: [{secretRef: {name: jobbot-mail, optional: true}}]
+              env:
+                {{- include "jobbot.serviceDb" $db | nindent 16 }}
+                - name: SOURCE_DATABASE_URL
+                  value: "postgresql+asyncpg://feed:$(DB_PASSWORD)@db:5432/jobbot"
+              resources: {requests: {cpu: 20m, memory: 96Mi}, limits: {memory: 192Mi}}
+              securityContext: {{- include "jobbot.hardened" . | nindent 16 }}
+              volumeMounts: [{name: tmp, mountPath: /tmp}]
+          volumes: [{name: tmp, emptyDir: {}}]
 {{- end }}
