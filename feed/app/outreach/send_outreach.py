@@ -1,0 +1,53 @@
+import asyncio
+import random
+import smtplib
+from datetime import UTC, datetime
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.outreach.mail_outreach import build, connect
+from app.outreach.queue_outreach import due, first_of
+
+PAUSE = (45, 150)
+REQUIRED = (
+    "SMTP_HOST",
+    "IMAP_HOST",
+    "MAIL_USER",
+    "MAIL_PASSWORD",
+    "FROM_NAME",
+    "FROM_EMAIL",
+    "POSTAL_ADDRESS",
+)
+
+
+def missing(settings) -> list[str]:
+    return [name for name in REQUIRED if not getattr(settings, name)]
+
+
+async def send_one(s: AsyncSession, smtp, o, settings) -> bool:
+    msg = build(settings, o.email, o.subject, o.body, await first_of(s, o) if o.step else None)
+    try:
+        await asyncio.to_thread(smtp.send_message, msg)
+    except (smtplib.SMTPException, OSError):
+        o.status = "failed"
+        await s.commit()
+        return False
+    o.status, o.sent_at, o.message_id = "sent", datetime.now(UTC), msg["Message-ID"]
+    await s.commit()
+    return True
+
+
+async def send_due(s: AsyncSession, settings, opener=connect) -> tuple[int, int]:
+    rows = await due(s, settings.DAILY_CAP)
+    if not rows:
+        return 0, 0
+    smtp = await asyncio.to_thread(opener, settings)
+    sent = 0
+    try:
+        for i, o in enumerate(rows):
+            if i:
+                await asyncio.sleep(random.uniform(*PAUSE))
+            sent += await send_one(s, smtp, o, settings)
+    finally:
+        await asyncio.to_thread(smtp.quit)
+    return sent, len(rows) - sent
