@@ -7,7 +7,11 @@ NICHES = {
         re.IGNORECASE,
     ),
 }
-NOT_THE_ROLE = re.compile(r"\b(clearance|guard|guards)\b", re.IGNORECASE)
+NOT_THE_ROLE = re.compile(
+    r"\b(clearance|guards?|sales|marketing|account (executive|manager)|business development|technician|installer"
+    r"|physical security|underwriter|recruiter|social security|securities)\b",
+    re.IGNORECASE,
+)
 
 
 def in_niche(niche: str, title: str | None) -> bool:

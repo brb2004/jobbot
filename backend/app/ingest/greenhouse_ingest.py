@@ -25,6 +25,7 @@ from app.ingest.crawl_ingest import (
 )
 from app.ingest.pace_ingest import RateLimited, pace_for
 from app.ingest.text_ingest import html_to_text
+from app.ingest.when_ingest import parse_when
 
 __all__ = [
     "API",
@@ -54,6 +55,7 @@ class BoardJob(BaseModel):
     title: str
     absolute_url: str
     updated_at: str | None = None
+    first_published: str | None = None
     location: str | None = None
 
     @field_validator("location", mode="before")
@@ -68,6 +70,7 @@ class BoardJob(BaseModel):
             url=self.absolute_url,
             location=self.location,
             version=self.updated_at,
+            posted_at=parse_when(self.first_published),
         )
 
 

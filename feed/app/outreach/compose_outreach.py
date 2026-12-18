@@ -17,7 +17,7 @@ GENERIC = re.compile(r"^(info|hello|contact|team|admin|office|enquiries|inquirie
 SUBJECT = "{label} hiring leads for your clients"
 OPENER = """Hi {first},
 
-I run SkillFit, a crawler that tracks over 100,000 job postings. Every month I pull each startup that posted {label} roles in the last 30 days, with the round they raised if they filed it with the SEC, the open roles with links, and who to contact.
+I run SkillFit, a crawler that tracks over 100,000 job postings. Every month I pull each company that posted {label} roles in the last 30 days, with the round they raised if they filed it with the SEC, the open roles with links, and who to contact.
 
 Want 5 free rows to see if it's useful for your team? The full list is $200, delivered as a Google Sheet within 48 hours. If you pass it along to a recruiter at another firm and they buy, your next list is half off."""
 FOLLOW_UP = """Hi {first},

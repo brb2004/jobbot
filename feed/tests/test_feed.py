@@ -61,6 +61,16 @@ def test_security_titles_are_in_and_clearance_or_guard_jobs_are_out():
     )
 
 
+def test_selling_installing_or_guarding_security_is_not_a_security_role():
+    assert not any(
+        in_niche("security", t)
+        for t in ("Residential Security Sales Representative", "Commercial Security Service Technician",
+                  "Physical Security Manager, APAC", "Director of Marketing - Storage Security",
+                  "Underwriter, Cyber", "Cybersecurity Recruiter")
+    )  # fmt: skip
+    assert in_niche("security", "Information System Security Officer (ISSO)")
+
+
 async def test_startups_hiring_in_the_niche_this_month_are_listed_with_any_recent_raise(source):
     await _seed(source)
     found = await build(source, "security", fresh_days=180, new_days=7)

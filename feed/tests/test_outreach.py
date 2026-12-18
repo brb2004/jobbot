@@ -47,6 +47,7 @@ def test_every_email_says_who_sent_it_where_they_are_and_how_to_stop():
     subject, body = compose(0, "Shield Talent", "Jane", "security", "Brayden", "PO Box 1, Richardson TX")
     assert subject == "Cybersecurity hiring leads for your clients" and "Shield Talent" not in body
     assert "half off" in body and "half off" in compose(1, "Shield Talent", "Jane", "security", "B", "A")[1]
+    assert "each company" in body and "startup" not in body
     assert "$200" in body and "PO Box 1, Richardson TX" in body and 'Reply "stop"' in body
     assert compose(1, "Shield Talent", "Jane", "security", "B", "A")[0].startswith("Re: ")
     msg = build(SETTINGS, "jane@shield.com", subject, body, None)
