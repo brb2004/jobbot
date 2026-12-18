@@ -23,6 +23,7 @@ from app.ingest.crawl_ingest import (
 from app.ingest.crawl_ingest import (
     close_missing as _close_missing,
 )
+from app.ingest.pace_ingest import Pace
 from app.ingest.text_ingest import html_to_text
 
 __all__ = [
@@ -148,7 +149,9 @@ async def fetch_details(client: httpx.AsyncClient, board: str, job_id: int | str
     )
 
 
-async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurrency: int = 8) -> int:
+async def fill_descriptions(
+    client: httpx.AsyncClient, s: AsyncSession, concurrency: int = 4, pace: Pace | None = None
+) -> int:
     stmt = select(Job).where(
         Job.description.is_(None),
         Job.board.is_not(None),
@@ -156,15 +159,20 @@ async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurre
         Job.external_id.is_not(None),
         Job.closed_at.is_(None),
     )
-    sem = asyncio.Semaphore(concurrency)
+    sem, pace = asyncio.Semaphore(concurrency), pace or Pace()
 
     async def fetch(job):
         async with sem:
+            await pace.wait()
             try:
-                return job, await fetch_details(client, job.board, job.external_id)
+                details = await fetch_details(client, job.board, job.external_id)
             except Exception as e:
-                log.warning("details %s/%s failed: %s", job.board, job.external_id, repr(e)[:200])
+                if isinstance(e, httpx.HTTPStatusError) and e.response.status_code == 429:
+                    pace.pushed_back()
+                log.warning("details %s/%s failed: %s", job.board, job.external_id, repr(e)[:120])
                 return job, None
+            pace.went_through()
+            return job, details
 
     filled = 0
     async for jobs in batches(s, stmt, Job.id):
