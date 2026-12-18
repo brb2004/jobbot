@@ -1,32 +1,30 @@
 import httpx
 
 import app.ingest.crawl_ingest as crawl_ingest
-import app.ingest.greenhouse_ingest as gh
-from app.db.models_db import Job
-from app.ingest.pace_ingest import FASTEST, SLOWEST, Pace
+from app.ingest import pace_ingest
+from app.ingest.pace_ingest import SLOWEST, Pace, pace_for
 
 
-def test_the_pace_halves_on_push_back_and_recovers_slowly():
+def test_the_pace_doubles_on_push_back_and_recovers_slowly(monkeypatch):
+    monkeypatch.setattr(pace_ingest, "FASTEST", 0.05)
     pace = Pace()
     pace.pushed_back()
     pace.pushed_back()
-    assert pace.gap == FASTEST * 4
+    assert round(pace.gap, 6) == 0.2
     pace.went_through()
-    assert FASTEST < pace.gap < FASTEST * 4
+    assert 0.05 < pace.gap < 0.2
     for _ in range(50):
         pace.pushed_back()
     assert pace.gap == SLOWEST
 
 
-async def test_rate_limited_description_fetches_slow_every_worker_down(session, monkeypatch):
+async def test_a_429_slows_every_later_request_to_that_host_but_not_others(monkeypatch):
     monkeypatch.setattr(crawl_ingest, "TRIES", 1)
-    session.add_all([Job(board="busy", external_id=str(i), title=f"Job {i}") for i in range(3)])
-    await session.commit()
-    pace = Pace(gap=0.001)
 
-    def limited(request):
-        return httpx.Response(429)
+    def answer(r: httpx.Request) -> httpx.Response:
+        return httpx.Response(429 if r.url.host == "busy.example" else 200)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(limited)) as c:
-        assert await gh.fill_descriptions(c, session, pace=pace) == 0
-    assert round(pace.gap, 6) == 0.008
+    async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as c:
+        await crawl_ingest._get(c, "https://busy.example/jobs")
+        await crawl_ingest._get(c, "https://calm.example/jobs")
+    assert pace_for("busy.example").gap > 0 and pace_for("calm.example").gap == 0

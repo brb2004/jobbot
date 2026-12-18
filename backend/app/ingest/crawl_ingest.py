@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models_db import Board, Job
+from app.ingest.pace_ingest import pace_for
 from app.ingest.upsert_ingest import deferred_upsert, inline_upsert, upsert
 
 TRIES = 3
@@ -59,14 +60,20 @@ class CrawlSummary:
 
 
 async def _get(client: httpx.AsyncClient, url: str, params: dict | None = None) -> httpx.Response:
+    pace = pace_for(httpx.URL(url).host)
     for attempt in range(TRIES):
         wait = BACKOFF * 2**attempt
+        await pace.wait()
         try:
             r = await client.get(url, params=params)
         except httpx.TransportError:
             if attempt == TRIES - 1:
                 raise
         else:
+            if r.status_code == 429:
+                pace.pushed_back()
+            else:
+                pace.went_through()
             if (r.status_code != 429 and r.status_code < 500) or attempt == TRIES - 1:
                 return r
             with contextlib.suppress(ValueError):
