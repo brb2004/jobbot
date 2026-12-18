@@ -9,19 +9,12 @@ from app.outreach.mail_outreach import build, connect
 from app.outreach.queue_outreach import due, first_of
 
 PAUSE = (45, 150)
-REQUIRED = (
-    "SMTP_HOST",
-    "IMAP_HOST",
-    "MAIL_USER",
-    "MAIL_PASSWORD",
-    "FROM_NAME",
-    "FROM_EMAIL",
-    "POSTAL_ADDRESS",
-)
+TO_DRAFT = ("FROM_NAME", "FROM_EMAIL", "POSTAL_ADDRESS")
+TO_SEND = ("SMTP_HOST", "IMAP_HOST", "MAIL_USER", "MAIL_PASSWORD", *TO_DRAFT)
 
 
-def missing(settings) -> list[str]:
-    return [name for name in REQUIRED if not getattr(settings, name)]
+def missing(settings, required: tuple[str, ...] = TO_SEND) -> list[str]:
+    return [name for name in required if not getattr(settings, name)]
 
 
 async def send_one(s: AsyncSession, smtp, o, settings) -> bool:
