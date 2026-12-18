@@ -149,6 +149,9 @@ async def fetch_details(client: httpx.AsyncClient, board: str, job_id: int | str
     )
 
 
+MAX_DETAILS = 3000
+
+
 async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurrency: int = 4) -> int:
     stmt = select(Job).where(
         Job.description.is_(None),
@@ -169,8 +172,9 @@ async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurre
                 log.warning("details %s/%s failed: %s", job.board, job.external_id, repr(e)[:200])
                 return job, None
 
-    filled = 0
+    filled, asked = 0, 0
     async for jobs in batches(s, stmt, Job.id):
+        asked += len(jobs)
         for job, d in await asyncio.gather(*(fetch(j) for j in jobs)):
             if d is None:
                 continue
@@ -184,6 +188,8 @@ async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurre
             job.requirements, job.skills_version = None, None
             filled += 1
         await s.commit()
+        if asked >= MAX_DETAILS:
+            break
         if pace_for(httpx.URL(API).host).tired:
             log.warning(
                 "greenhouse keeps rate limiting us; the rest of the descriptions wait for the next run"

@@ -155,3 +155,19 @@ async def test_crawl_saves_the_real_company_name_once(session):
         await gh.crawl(c, session, ["stripe"])
     assert (await session.get(Board, "stripe")).name == "Stripe, Inc."
     assert calls.count("/v1/boards/stripe") == 1
+
+
+async def test_one_run_fetches_at_most_its_share_of_descriptions(session, monkeypatch):
+    import app.db.batches_db as batches_db
+
+    monkeypatch.setattr(batches_db, "BATCH", 2)
+    monkeypatch.setattr(gh, "MAX_DETAILS", 4)
+    session.add_all([Job(board="capco", external_id=str(200 + i), title=f"Job {i}") for i in range(7)])
+    await session.commit()
+
+    def details(request):
+        return httpx.Response(200, json={"id": 1, "content": "<p>Build things.</p>"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(details)) as c:
+        assert await gh.fill_descriptions(c, session) == 4
+        assert await gh.fill_descriptions(c, session) == 3

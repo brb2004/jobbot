@@ -1,7 +1,7 @@
 import asyncio
 import time
 
-FASTEST, SLOWEST, EASE, STRIKES = 0.05, 5.0, 0.98, 5
+FASTEST, SLOWEST, EASE, STRIKES = 0.5, 10.0, 0.995, 5
 
 
 class Pace:
