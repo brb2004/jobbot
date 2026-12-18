@@ -12,7 +12,7 @@ from app.db.models_db import Agency, Outreach
 from app.feed import contacts_feed
 from app.feed.niches_feed import NICHES
 from app.outreach.mail_outreach import replies
-from app.outreach.queue_outreach import approve, draft, follow_ups, lead, record_replies
+from app.outreach.queue_outreach import approve, clear_drafts, draft, follow_ups, lead, record_replies
 from app.outreach.send_outreach import TO_DRAFT, TO_SEND, missing, send_due
 from app.prospects.sheet_prospects import contact_key, keep
 
@@ -55,17 +55,17 @@ async def main(args: argparse.Namespace) -> int:
     skip = {int(i) for part in args.skip for i in re.split(r"[,\s]+", part) if i}
     async with SessionLocal() as s:
         steps = {"draft": lambda: make_drafts(s, args.niche, settings), "review": lambda: review(s),
-                 "approve": lambda: approve(s, skip), "run": lambda: run(s, args.niche, settings),
+                 "approve": lambda: approve(s, skip), "clear": lambda: clear_drafts(s), "run": lambda: run(s, args.niche, settings),
                  "status": lambda: status(s)}  # fmt: skip
         result = await steps[args.command]()
     await engine.dispose()
-    print(f"approved: {result}" if args.command == "approve" else result, file=sys.stderr)
+    print(f"{args.command}: {result}" if args.command in ("approve", "clear") else result, file=sys.stderr)
     return 0
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(prog="python -m app.outreach")
-    p.add_argument("command", choices=("draft", "review", "approve", "run", "status"))
+    p.add_argument("command", choices=("draft", "review", "approve", "clear", "run", "status"))
     p.add_argument("niche", nargs="?", default="security", choices=tuple(NICHES))
     p.add_argument("--skip", nargs="*", default=[], help="draft ids to leave out of approve, e.g. 3,7")
     sys.exit(asyncio.run(main(p.parse_args())))

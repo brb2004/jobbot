@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from app.db.models_db import Outreach, Suppressed
 from app.outreach.compose_outreach import compose, first_name, pick_email
 from app.outreach.mail_outreach import build, wants_out
-from app.outreach.queue_outreach import Lead, approve, draft, follow_ups, lead, record_replies
+from app.outreach.queue_outreach import Lead, approve, clear_drafts, draft, follow_ups, lead, record_replies
 from app.outreach.send_outreach import TO_DRAFT, missing, send_due
 
 SETTINGS = SimpleNamespace(
@@ -45,7 +45,8 @@ def test_the_greeting_uses_a_name_only_when_the_email_belongs_to_that_person():
 
 def test_every_email_says_who_sent_it_where_they_are_and_how_to_stop():
     subject, body = compose(0, "Shield Talent", "Jane", "security", "Brayden", "PO Box 1, Richardson TX")
-    assert subject == "Cybersecurity hiring leads for Shield Talent"
+    assert subject == "Cybersecurity hiring leads for your clients" and "Shield Talent" not in body
+    assert "half off" in body and "half off" in compose(1, "Shield Talent", "Jane", "security", "B", "A")[1]
     assert "$200" in body and "PO Box 1, Richardson TX" in body and 'Reply "stop"' in body
     assert compose(1, "Shield Talent", "Jane", "security", "B", "A")[0].startswith("Re: ")
     msg = build(SETTINGS, "jane@shield.com", subject, body, None)
@@ -67,8 +68,24 @@ def test_drafting_works_before_the_mailbox_password_is_set():
     assert missing(no_password, TO_DRAFT) == []
 
 
+def test_list_articles_it_shops_and_staff_inboxes_are_not_leads():
+    def agency(name, website="shield.com", source="search"):
+        return SimpleNamespace(key="k", name=name, website=website, source=source)
+
+    assert lead(agency("12 Best Cybersecurity Recruiters in the US"), {"emails": ["info@shield.com"]}) is None
+    assert lead(agency("Home"), {"emails": ["info@shield.com"]}) is None
+    assert lead(agency("Leading Cybersecurity Services in Raleigh"), {"emails": ["info@shield.com"]}) is None
+    assert lead(agency("Cybersecurity Recruiting"), {"emails": ["accessibility@shield.com"]}) is None
+    assert lead(agency("Cybersecurity Recruiting"), {"emails": ["careers.us@shield.com"]}) is None
+    assert lead(
+        agency("LT Harper"),
+        {"emails": ["c@shield.com"], "people": [{"name": "Cal Burn", "role": "Senior Recruiter"}]},
+    )
+    assert lead(agency("TalentCo", None, "crawl"), {"emails": ["info@talentco.com"]})
+
+
 def test_an_agency_without_a_usable_email_is_not_a_lead():
-    agency = SimpleNamespace(key="k", name="A", website="a.com")
+    agency = SimpleNamespace(key="k", name="A Recruiting", website="a.com", source="search")
     assert lead(agency, {"emails": ["jobs@a.com"]}) is None
     assert lead(agency, {"emails": ["info@a.com"]}).first == "there"
 
@@ -81,6 +98,14 @@ async def test_nothing_is_sent_until_the_drafts_are_approved(session):
     assert await send_due(session, SETTINGS, opener=lambda _: smtp) == (1, 0)
     assert smtp.sent[0]["To"] == "jane@shield.com"
     assert await draft(session, [SHIELD], "security", SETTINGS) == 0
+
+
+async def test_clearing_drafts_leaves_sent_mail_alone(session):
+    await draft(session, [SHIELD], "security", SETTINGS)
+    await approve(session, set())
+    await draft(session, [Lead("k2", "B", "bo@b.com", "Bo")], "security", SETTINGS)
+    assert await clear_drafts(session) == 1
+    assert await session.scalar(select(Outreach.status)) == "approved"
 
 
 async def test_skipped_drafts_stay_unapproved(session):

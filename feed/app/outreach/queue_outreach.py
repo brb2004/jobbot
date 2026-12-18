@@ -1,12 +1,12 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, true, update
+from sqlalchemy import delete, func, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models_db import Outreach, Suppressed
-from app.outreach.compose_outreach import compose, first_name, pick_email
+from app.outreach.compose_outreach import compose, first_name, is_agency, pick_email
 from app.outreach.mail_outreach import wants_out
 
 
@@ -20,6 +20,8 @@ class Lead:
 
 def lead(agency, site: dict | None) -> Lead | None:
     site = site or {}
+    if not is_agency(agency, site):
+        return None
     address = pick_email(site.get("emails", []), agency.website)
     return address and Lead(agency.key, agency.name, address, first_name(address, site.get("people", [])))
 
@@ -38,6 +40,12 @@ async def draft(s: AsyncSession, leads: list[Lead], niche: str, settings) -> int
         await add(s, who, 0, niche, settings, "draft")
     await s.commit()
     return len(fresh)
+
+
+async def clear_drafts(s: AsyncSession) -> int:
+    done = await s.execute(delete(Outreach).where(Outreach.status == "draft"))
+    await s.commit()
+    return done.rowcount
 
 
 async def approve(s: AsyncSession, skip: set[int]) -> int:
