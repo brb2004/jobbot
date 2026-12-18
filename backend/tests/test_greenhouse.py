@@ -171,3 +171,23 @@ async def test_one_run_fetches_at_most_its_share_of_descriptions(session, monkey
     async with httpx.AsyncClient(transport=httpx.MockTransport(details)) as c:
         assert await gh.fill_descriptions(c, session) == 4
         assert await gh.fill_descriptions(c, session) == 3
+
+
+async def test_security_roles_get_their_descriptions_first(session, monkeypatch):
+    monkeypatch.setattr(gh, "MAX_DETAILS", 1)
+    session.add_all(
+        [
+            Job(board="mixco", external_id="301", title="Account Executive"),
+            Job(board="mixco", external_id="302", title="Senior SOC Analyst"),
+        ]
+    )
+    await session.commit()
+    asked = []
+
+    def details(request):
+        asked.append(request.url.path.rsplit("/", 1)[-1])
+        return httpx.Response(200, json={"id": 1, "content": "<p>Defend things.</p>"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(details)) as c:
+        assert await gh.fill_descriptions(c, session) == 1
+    assert asked == ["302"]
