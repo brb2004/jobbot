@@ -13,7 +13,7 @@ from app.feed import contacts_feed
 from app.feed.niches_feed import NICHES
 from app.outreach.mail_outreach import replies
 from app.outreach.queue_outreach import approve, draft, follow_ups, lead, record_replies
-from app.outreach.send_outreach import missing, send_due
+from app.outreach.send_outreach import TO_DRAFT, TO_SEND, missing, send_due
 from app.prospects.sheet_prospects import contact_key, keep
 
 
@@ -48,7 +48,8 @@ async def status(s) -> str:
 
 async def main(args: argparse.Namespace) -> int:
     settings = get_settings()
-    if args.command in ("draft", "run") and (gaps := missing(settings)):
+    needs = {"draft": TO_DRAFT, "run": TO_SEND}.get(args.command, ())
+    if gaps := missing(settings, needs):
         print("set these first: " + ", ".join(gaps), file=sys.stderr)
         return 1
     skip = {int(i) for part in args.skip for i in re.split(r"[,\s]+", part) if i}

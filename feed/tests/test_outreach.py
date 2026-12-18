@@ -8,7 +8,7 @@ from app.db.models_db import Outreach, Suppressed
 from app.outreach.compose_outreach import compose, first_name, pick_email
 from app.outreach.mail_outreach import build, wants_out
 from app.outreach.queue_outreach import Lead, approve, draft, follow_ups, lead, record_replies
-from app.outreach.send_outreach import missing, send_due
+from app.outreach.send_outreach import TO_DRAFT, missing, send_due
 
 SETTINGS = SimpleNamespace(
     FROM_NAME="Brayden", FROM_EMAIL="b@leads.example", POSTAL_ADDRESS="PO Box 1, Richardson TX",
@@ -60,6 +60,11 @@ def test_stop_words_in_a_reply_count_as_opting_out():
 def test_sending_needs_a_mailbox_and_a_postal_address():
     empty = SimpleNamespace(**{**vars(SETTINGS), "POSTAL_ADDRESS": "", "MAIL_PASSWORD": ""})
     assert missing(empty) == ["MAIL_PASSWORD", "POSTAL_ADDRESS"] and missing(SETTINGS) == []
+
+
+def test_drafting_works_before_the_mailbox_password_is_set():
+    no_password = SimpleNamespace(**{**vars(SETTINGS), "MAIL_PASSWORD": ""})
+    assert missing(no_password, TO_DRAFT) == []
 
 
 def test_an_agency_without_a_usable_email_is_not_a_lead():
