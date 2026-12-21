@@ -45,10 +45,12 @@ def whose_check(v: Visit) -> str | None:
     for words, owner in TITLES.items():
         if words in title:
             return owner
+    if v.status == 200:
+        return None
     for mark, owner in MARKS.items():
         if mark in v.html:
             return owner
-    if v.status in (401, 403, 429):
+    if v.status in (403, 429):
         return "cloudflare" if "cloudflare" in v.server.lower() else f"plain {v.status}"
     return None
 
