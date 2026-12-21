@@ -1,13 +1,13 @@
 import asyncio
 import os
 
-from app.ingest.sitecheck_ingest import NORMAL_UA, SITES, Visit, verdict
+from app.ingest.sitecheck_ingest import SITES, Visit, normal_ua, verdict
 
 SETTLE_SECONDS = 20
 
 
 async def visit(browser, site: str, url: str) -> Visit:
-    page = await browser.new_page(user_agent=NORMAL_UA)
+    page = await browser.new_page(user_agent=normal_ua(browser.version))
     try:
         response = await page.goto(url, wait_until="domcontentloaded", timeout=45_000)
         await page.wait_for_timeout(SETTLE_SECONDS * 1000)
@@ -25,6 +25,7 @@ async def main() -> list[str]:
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
+        print(f"browser: Chromium {browser.version}, user agent: {normal_ua(browser.version)}")
         visits = [await visit(browser, site, url) for site, urls in SITES.items() for url in urls]
         await browser.close()
     return [f"| {v.site} | {v.url} | {' | '.join(verdict(v))} |" for v in visits]

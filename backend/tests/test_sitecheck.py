@@ -27,3 +27,10 @@ def test_a_real_page_that_embeds_a_captcha_widget_or_asks_to_sign_in_is_not_a_bl
     turnstile = '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>'
     assert verdict(visit(title="Log In | Wellfound", html=turnstile))[0] == "loads"
     assert verdict(visit(status=401, title="Please sign in to continue", server="cloudflare"))[0] == "loads"
+
+
+def test_the_user_agent_names_the_browser_actually_running_without_saying_headless():
+    from app.ingest.sitecheck_ingest import normal_ua
+
+    ua = normal_ua("140.0.7339.16")
+    assert "Chrome/140.0.7339.16" in ua and "Headless" not in ua and "Linux" in ua
