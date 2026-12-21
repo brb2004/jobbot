@@ -26,7 +26,11 @@ MARKS = {
     "px-captcha": "human",
     "_incapsula_resource": "imperva",
 }
-NORMAL_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{version} Safari/537.36"
+
+
+def normal_ua(version: str) -> str:
+    return UA.format(version=version)
 
 
 @dataclass
