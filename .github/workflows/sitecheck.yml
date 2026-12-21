@@ -1,0 +1,27 @@
+name: check job sites from a server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [outreach]
+    paths: [.github/workflows/sitecheck.yml, backend/app/ingest/sitecheck_ingest.py, backend/app/ingest/run_sitecheck.py]
+
+permissions:
+  contents: read
+
+jobs:
+  sitecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.66.1
+      - run: python -m playwright install --with-deps chromium
+      - run: curl -s https://api.ipify.org && echo
+      - run: python -m app.ingest.run_sitecheck
