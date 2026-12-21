@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 param([Parameter(Mandatory)][ValidateSet("setup", "crawl", "funding", "agencies", "refresh", "mail", "outreach",
-      "leads", "schedule")][string]$Command, [Parameter(ValueFromRemainingArguments)][string[]]$Rest = @())
+      "leads", "schedule", "probe")][string]$Command, [Parameter(ValueFromRemainingArguments)][string[]]$Rest = @())
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "lib.ps1")
 
@@ -86,4 +86,5 @@ switch ($Command) {
     "outreach" { Start-Contacts; Invoke-Py "feed" (@("-m", "app.outreach") + $Rest) }
     "leads" { Start-Contacts; Invoke-Py "feed" @("-m", "app.leads", "security") }
     "schedule" { Register-Jobs }
+    "probe" { Invoke-Py "backend" (@("-m", "app.ingest.run_probe") + $Rest) }
 }
