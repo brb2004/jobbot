@@ -23,7 +23,9 @@ from app.ingest.crawl_ingest import (
 from app.ingest.crawl_ingest import (
     close_missing as _close_missing,
 )
+from app.ingest.pace_ingest import RateLimited, pace_for
 from app.ingest.text_ingest import html_to_text
+from app.ingest.when_ingest import parse_when
 
 __all__ = [
     "API",
@@ -53,6 +55,7 @@ class BoardJob(BaseModel):
     title: str
     absolute_url: str
     updated_at: str | None = None
+    first_published: str | None = None
     location: str | None = None
 
     @field_validator("location", mode="before")
@@ -67,6 +70,7 @@ class BoardJob(BaseModel):
             url=self.absolute_url,
             location=self.location,
             version=self.updated_at,
+            posted_at=parse_when(self.first_published),
         )
 
 
@@ -148,37 +152,59 @@ async def fetch_details(client: httpx.AsyncClient, board: str, job_id: int | str
     )
 
 
-async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurrency: int = 8) -> int:
-    stmt = select(Job).where(
-        Job.description.is_(None),
-        Job.board.is_not(None),
-        Job.board.not_like("%:%"),
-        Job.external_id.is_not(None),
-        Job.closed_at.is_(None),
-    )
-    sem = asyncio.Semaphore(concurrency)
+MAX_DETAILS = 3000
+FIRST = (
+    r"\y(security|appsec|devsecops|infosec|cyber\w*|detection|incident response|threat|soc|penetration"
+    r"|pentest\w*|red team|blue team|grc|vulnerability|identity and access|iam)\y"
+)
+MISSING = (
+    Job.description.is_(None),
+    Job.board.is_not(None),
+    Job.board.not_like("%:%"),
+    Job.external_id.is_not(None),
+    Job.closed_at.is_(None),
+)
 
-    async def fetch(job):
-        async with sem:
-            try:
-                return job, await fetch_details(client, job.board, job.external_id)
-            except Exception as e:
-                log.warning("details %s/%s failed: %s", job.board, job.external_id, repr(e)[:200])
-                return job, None
 
-    filled = 0
+def _apply(job: Job, d: JobDetails) -> None:
+    job.description, job.content_html = d.description, d.content_html
+    job.salary_min, job.salary_max, job.salary_currency = d.salary_min, d.salary_max, d.salary_currency
+    job.requirements, job.skills_version = None, None
+
+
+async def _fetch_or_none(client: httpx.AsyncClient, sem: asyncio.Semaphore, job: Job) -> JobDetails | None:
+    async with sem:
+        try:
+            return await fetch_details(client, job.board, job.external_id)
+        except RateLimited:
+            return None
+        except Exception as e:
+            log.warning("details %s/%s failed: %s", job.board, job.external_id, repr(e)[:200])
+            return None
+
+
+async def _fill(client, s: AsyncSession, stmt, sem, budget: int) -> tuple[int, int]:
+    filled, asked = 0, 0
     async for jobs in batches(s, stmt, Job.id):
-        for job, d in await asyncio.gather(*(fetch(j) for j in jobs)):
-            if d is None:
-                continue
-            job.description = d.description
-            job.content_html = d.content_html
-            job.salary_min, job.salary_max, job.salary_currency = (
-                d.salary_min,
-                d.salary_max,
-                d.salary_currency,
-            )
-            job.requirements, job.skills_version = None, None
-            filled += 1
+        asked += len(jobs)
+        found = await asyncio.gather(*(_fetch_or_none(client, sem, j) for j in jobs))
+        for job, d in zip(jobs, found, strict=True):
+            if d is not None:
+                _apply(job, d)
+                filled += 1
         await s.commit()
+        if asked >= budget or pace_for(httpx.URL(API).host).tired:
+            break
+    return filled, asked
+
+
+async def fill_descriptions(client: httpx.AsyncClient, s: AsyncSession, concurrency: int = 4) -> int:
+    sem, filled, budget = asyncio.Semaphore(concurrency), 0, MAX_DETAILS
+    for stmt in (select(Job).where(*MISSING, Job.title.op("~*")(FIRST)), select(Job).where(*MISSING)):
+        got, asked = await _fill(client, s, stmt, sem, budget)
+        filled, budget = filled + got, budget - asked
+        if budget <= 0 or pace_for(httpx.URL(API).host).tired:
+            break
+    if pace_for(httpx.URL(API).host).tired:
+        log.warning("greenhouse keeps rate limiting us; the rest of the descriptions wait for the next run")
     return filled

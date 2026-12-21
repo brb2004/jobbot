@@ -45,6 +45,8 @@ contacts:
 feed:
   enabled: false                    # agency CSV feed, reads SkillFit views read-only (see feed/)
   agencySchedule: "29 8 * * 1"      # find agencies weekly: crawl signals + Brave search (key in secret jobbot-search)
+  outreachSchedule: "41 9 * * 2-4"  # Tue-Thu mornings: check replies, queue follow-ups, send approved emails
+  outreachEnabled: false            # stays paused until the mailbox secret jobbot-mail exists and drafts are approved
 ollama:
   url: ""
   model: qwen3:8b

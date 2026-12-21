@@ -1,0 +1,29 @@
+name: probe boards from a server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [outreach]
+    paths: [.github/workflows/probe.yml, backend/app/ingest/probe_ingest.py, backend/app/ingest/run_probe.py]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes -r requirements.txt
+      - run: python -m app.ingest.run_probe probe server.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-probe
+          path: backend/server.csv

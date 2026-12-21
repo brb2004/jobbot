@@ -3,7 +3,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import text
 
 from app.feed.build_feed import build
+from app.feed.csv_feed import COLUMNS
 from app.feed.niches_feed import in_niche
+from app.leads import sheet
 
 TODAY = datetime.now(UTC)
 JOB = text("""INSERT INTO feed_open_jobs (board, company, title, url, location, salary_min, salary_max,
@@ -59,6 +61,16 @@ def test_security_titles_are_in_and_clearance_or_guard_jobs_are_out():
     )
 
 
+def test_selling_installing_or_guarding_security_is_not_a_security_role():
+    assert not any(
+        in_niche("security", t)
+        for t in ("Residential Security Sales Representative", "Commercial Security Service Technician",
+                  "Physical Security Manager, APAC", "Director of Marketing - Storage Security",
+                  "Underwriter, Cyber", "Cybersecurity Recruiter")
+    )  # fmt: skip
+    assert in_niche("security", "Information System Security Officer (ISSO)")
+
+
 async def test_startups_hiring_in_the_niche_this_month_are_listed_with_any_recent_raise(source):
     await _seed(source)
     found = await build(source, "security", fresh_days=180, new_days=7)
@@ -71,3 +83,7 @@ async def test_startups_hiring_in_the_niche_this_month_are_listed_with_any_recen
         "https://job-boards.greenhouse.io/zeta",
     )
     assert (quiet["raised"], quiet["filing_url"]) == (None, None)
+
+
+async def test_the_lead_sheet_can_be_printed_without_the_web_server(source):
+    assert (await sheet(source, "security")).splitlines()[0].split(",")[0] == COLUMNS[0]
