@@ -38,6 +38,8 @@ async def run(out: Path) -> str:
     counts = {}
     for a in answers:
         counts[a.verdict] = counts.get(a.verdict, 0) + 1
+        if a.verdict != "ok":
+            print(f"{a.verdict:13} {a.board:40} {a.host:28} {a.check}")
     return f"from {address}: " + "  ".join(f"{k}: {n}" for k, n in sorted(counts.items()))
 
 
