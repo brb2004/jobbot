@@ -127,14 +127,19 @@ async def update(
     resume = await _mine(s, user_id, resume_id)
     if name is not None:
         resume.name = name.strip()[:40] or resume.name
+    rematch = False
     if own is not None:
         user = await s.get(User, user_id)
+        old = ResumePrefs.model_validate(resume.title_prefs or {})
+        if own.model_fields_set == {"occupation"}:
+            own = old.model_copy(update={"occupation": own.occupation})
+        elif "occupation" not in own.model_fields_set:
+            own = own.model_copy(update={"occupation": old.occupation})
         for_resume(Preferences.model_validate(user.preferences or {}), own.model_dump())
-        resume.title_prefs = (
-            own.model_dump() if any(v is not None for v in own.model_dump().values()) else None
-        )
+        rematch = old.model_dump(exclude={"occupation"}) != own.model_dump(exclude={"occupation"})
+        resume.title_prefs = own.model_dump(exclude_none=True) or None
     await s.commit()
-    if own is not None:
+    if rematch:
         await rematch_user(s, user_id)
     return resume
 

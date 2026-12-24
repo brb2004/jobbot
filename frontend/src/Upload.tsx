@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { ApiError, type Api, type ResumeInfo } from './api'
+import { ApiError, type Api, type Occupation, type ResumeInfo } from './api'
+import { Comparison } from './Comparison'
+import { targets } from './occupations'
 import { ChipInput } from './ChipInput'
 import { addAll, toList } from './lists'
 
@@ -79,6 +81,7 @@ function ResumeCard({ api, resume, ownYears, several, onChanged, onDone }:
   { api: Api; resume: ResumeInfo; ownYears: number | null | undefined; several: boolean
     onChanged: () => void; onDone: () => void }) {
   const own = resume.own
+  const [target, setTarget] = useState<Occupation | ''>(own?.occupation ?? '')
   const [name, setName] = useState(resume.name ?? '')
   const [include, setInclude] = useState<string[]>(own?.include_titles ?? [])
   const [exclude, setExclude] = useState<string[]>(own?.exclude_titles ?? [])
@@ -110,7 +113,8 @@ function ResumeCard({ api, resume, ownYears, several, onChanged, onDone }:
     const exc = addAll(exclude, toList(pendingEx))
     return run(() => api.updateResume(resume.id, {
       name: name.trim() || undefined,
-      own: { include_titles: inc.length ? inc : null, exclude_titles: exc.length ? exc : null,
+      own: { ...(target || own?.occupation ? { occupation: target || null } : {}),
+             include_titles: inc.length ? inc : null, exclude_titles: exc.length ? exc : null,
              years_experience: years.trim() === '' ? null : Number(years) },
     }), () => { setSaved(true); onChanged() })
   }
@@ -129,6 +133,17 @@ function ResumeCard({ api, resume, ownYears, several, onChanged, onDone }:
         </p>
       )}
 
+      <div>
+        <label htmlFor={`target-${id}`} className="block text-sm font-medium">Occupation for match preview</label>
+        <select id={`target-${id}`} className={box} value={target}
+                onChange={(e) => { setTarget(e.target.value as Occupation | ''); setSaved(false) }}>
+          <option value="">Choose an occupation</option>
+          {Object.entries(targets).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <p className="mt-1 text-sm text-slate-600">Save to remember this choice. Your dashboard and emails still use current matching.</p>
+      </div>
+      {target && !busy && <Comparison key={JSON.stringify([target, own])} api={api} id={resume.id} target={target} />}
+
       {(several || include.length > 0 || exclude.length > 0 || years !== '') && <>
         <ChipInput id={`include-${id}`} label="Job titles for this resume" values={include} onValues={setInclude}
                    pending={pendingIn} onPending={setPendingIn} placeholder="e.g. devops, platform"
@@ -144,7 +159,7 @@ function ResumeCard({ api, resume, ownYears, several, onChanged, onDone }:
       </>}
 
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {saved && <p role="status" className="text-sm text-green-800">Saved. Matches for this resume are updated.</p>}
+      {saved && <p role="status" className="text-sm text-green-800">Saved. Your occupation applies to previews only.</p>}
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" disabled={busy} onClick={save}
                 className="rounded-md bg-slate-900 px-4 py-2 font-medium text-white disabled:opacity-50">Save</button>

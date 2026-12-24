@@ -6,7 +6,9 @@ from pydantic import ValidationError
 from app.api.deps_api import get_current_user
 from app.core.db_core import get_session
 from app.schemas.resumes_schemas import ResumeOut, ResumeUpdate
+from app.services import preview_services
 from app.services import resumes_services as resumes_service
+from app.services.preferences_services import Occupation
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 NOT_FOUND = HTTPException(404, "Resume not found")
@@ -56,5 +58,15 @@ async def update(
 async def delete(resume_id: UUID, s=Depends(get_session), user_id=Depends(get_current_user)):
     try:
         await resumes_service.remove(s, user_id, resume_id)
+    except resumes_service.NotFound:
+        raise NOT_FOUND from None
+
+
+@router.get("/{resume_id}/compare")
+async def compare(
+    resume_id: UUID, target: Occupation, s=Depends(get_session), user_id=Depends(get_current_user)
+):
+    try:
+        return await preview_services.compare(s, user_id, resume_id, target)
     except resumes_service.NotFound:
         raise NOT_FOUND from None

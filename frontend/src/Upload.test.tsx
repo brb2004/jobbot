@@ -92,3 +92,23 @@ describe('two resumes', () => {
     expect(onDone).toHaveBeenCalled()
   })
 })
+
+it('compares one resume without saving and resets the preview when the target changes', async () => {
+  const row = { job_id: 'job1', title: 'Systems Administrator', tier: 'Strong', reasons: [] }
+  const compareResume = vi.fn().mockResolvedValue({ current: [], preview: [row] })
+  const listResumes = vi.fn().mockResolvedValue([{ id: 'cv1', filename: 'cv.pdf' }])
+  const updateResume = vi.fn().mockResolvedValue({})
+  render(<Upload api={fakeApi({ listResumes, compareResume, updateResume })} onDone={vi.fn()} />)
+  const input = await screen.findByLabelText('Occupation for match preview')
+  await userEvent.selectOptions(input, 'admin')
+  await userEvent.click(screen.getByText('Compare matches'))
+  expect(await screen.findByText(/1 only in the preview/)).toBeTruthy()
+  expect(compareResume).toHaveBeenCalledWith('cv1', 'admin')
+  expect(updateResume).not.toHaveBeenCalled()
+  await userEvent.selectOptions(input, 'backend')
+  expect(screen.queryByText(/1 only in the preview/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(updateResume).toHaveBeenCalledWith('cv1', expect.objectContaining({
+    own: expect.objectContaining({ occupation: 'backend' }),
+  }))
+})

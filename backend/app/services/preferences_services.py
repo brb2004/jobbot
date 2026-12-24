@@ -66,7 +66,11 @@ class Preferences(BaseModel):
         return self
 
 
+Occupation = Literal["backend", "admin", "frontend", "fullstack", "infra", "security", "data"]
+
+
 class ResumePrefs(BaseModel):
+    occupation: Occupation | None = None
     model_config = ConfigDict(extra="forbid")
     include_titles: list[Word] | None = Field(default=None, max_length=50)
     exclude_titles: list[Word] | None = Field(default=None, max_length=50)
@@ -79,7 +83,7 @@ class ResumePrefs(BaseModel):
 
 
 def for_resume(account: Preferences, own: dict | None) -> Preferences:
-    over = {k: v for k, v in (own or {}).items() if v is not None}
+    over = {k: v for k, v in (own or {}).items() if v is not None and k != "occupation"}
     if not over:
         return account
     merged = {**account.model_dump(), **over}

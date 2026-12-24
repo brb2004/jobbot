@@ -9,7 +9,13 @@ python -m tools.compare_matching --years 0 --examples
 python -m pytest -q tests/test_matching_v2.py tests/test_scoring.py
 ```
 
-The dashboard, digest and stored scores still use v1. This experiment runs entirely offline and writes no data. Never use the existing v1 badge cutoffs to display v2 scores.
+## Preview on the Resume page
+
+The dashboard, digest and stored scores still use v1. Choose an occupation on a resume and select **Compare matches**. Preview uses the selected target and the last saved filters. Save remembers the target in that resume’s existing preferences JSON. Clear the selection and save to remove it. No schema migration is needed. Deploy frontend and backend together only after review.
+
+The authenticated GET /resumes/{resume_id}/compare?target=admin compares up to 20 saved regular dashboard results with up to 20 on-demand v2 results. It checks ownership, excludes marked, closed and startup jobs, honors saved filters, and does not mark jobs seen. Preview uses the cached index. Results can differ after a crawl or before the next v1 refresh. The index supplies flat skill tags and title tags, so alternative, mandatory and preferred groups in the offline examples are not available in this preview. Scores use separate badge scales.
+
+The offline commands above need no database and write no data.
 
 ## Results
 

@@ -83,7 +83,19 @@ export interface Place {
   aliases: string[]
 }
 
+export type Occupation = 'backend' | 'admin' | 'frontend' | 'fullstack' | 'infra' | 'security' | 'data'
+
+export interface PreviewCard {
+  job_id: string
+  title: string | null
+  company: string | null
+  location: string | null
+  tier: string
+  reasons: string[]
+}
+
 export interface ResumeOwn {
+  occupation?: Occupation | null
   include_titles: string[] | null
   exclude_titles: string[] | null
   years_experience: number | null
@@ -174,6 +186,8 @@ export function createApi(fetchFn: Fetch = (input, init) => fetch(input, init), 
       const q = opts.replace ? `?replace=${encodeURIComponent(opts.replace)}` : ''
       return call<ResumeInfo>(`/resumes${q}`, { method: 'POST', body: form })
     },
+    compareResume: (id: string, target: Occupation) =>
+      call<{ current: PreviewCard[]; preview: PreviewCard[] }>(`/resumes/${encodeURIComponent(id)}/compare?target=${target}`),
     updateResume: (id: string, body: { name?: string; own?: ResumeOwn }) =>
       call<ResumeInfo>(`/resumes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
     deleteResume: (id: string) => call<void>(`/resumes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
