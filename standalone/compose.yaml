@@ -1,0 +1,50 @@
+name: skillfit-standalone
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: skillfit_preview
+      POSTGRES_USER: skillfit
+      POSTGRES_PASSWORD: ${LOCAL_DB_KEY:?Run the launcher}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skillfit -d skillfit_preview"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  inbox:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:18025:8025"]
+  api:
+    build: ../backend
+    command: ["sh", "-ec", "alembic upgrade head && python -m local_seed && exec uvicorn local_app:app --host 0.0.0.0 --port 8000 --no-server-header"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://skillfit:${LOCAL_DB_KEY:?Run the launcher}@db:5432/skillfit_preview
+      JWT_SECRET_KEY: ${LOCAL_JWT_KEY:?Run the launcher}
+      EMAIL_FROM: preview@example.com
+      APP_URL: http://localhost:18080
+      COOKIE_NAME: skillfit_local_session
+      COOKIE_SECURE: "false"
+    volumes:
+      - ./local_seed.py:/app/local_seed.py:ro
+      - ./local_app.py:/app/local_app.py:ro
+      - ../backend/tools/fixtures/matching_100.jsonl:/app/jobs.jsonl:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      inbox:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 25
+  web:
+    build: ../frontend
+    ports: ["127.0.0.1:18080:8080"]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  data:
