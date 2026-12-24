@@ -66,3 +66,62 @@ def test_benchmark_repeatable():
     assert a == compare(rows, "backend", MINE, 0)
     assert a["v1"] == a["titles-only"]
     assert a["v2"] and all(s >= 0.35 for _, s in a["v2"])
+
+
+def test_no_experience_cannot_be_a_strong_fit_for_two_year_minimum():
+    assert tier_v2(score(years=2).score) == "Stretch"
+    assert score(years=2, soft=True).score > score(years=2).score
+    assert score(title="Senior Backend Engineer", years=1).score < 0.35
+    assert score(title="Staff Backend Engineer") is None
+
+
+def test_new_grad_signal_does_not_override_hard_minimum():
+    assert score(title="New Grad Backend Engineer", years=4) is None
+    assert score(title="Junior Backend Engineer", years=2).score < 0.5
+    assert (
+        score(title="Junior Backend Engineer", required=groups({"Python", "SQL", "AWS"})).score
+        > score(required=groups({"Python", "SQL", "AWS"})).score
+    )
+
+
+def test_long_stack_requires_all_three_signals():
+    stack = groups(
+        {
+            "Python",
+            "REST",
+            "SQL",
+            "Java",
+            "Go",
+            "Rust",
+            "Ruby",
+            "Redis",
+            "AWS",
+            "Kafka",
+            "GCP",
+            "Azure",
+            "Kotlin",
+            "Swift",
+        }
+    )
+    job = replace(BASE, required=stack)
+    assert tier_v2(rank(job, MINE | {"REST"}, "backend", 0).score) == "Stretch"
+    assert rank(job, MINE | {"AWS"}, "backend", 0).score < 0.35
+
+
+def test_systems_roles_need_backend_evidence():
+    assert score(title="Systems Engineer").score < 0.35
+    job = replace(BASE, title="Systems Engineer", required=groups({"Python", "REST", "SQL"}))
+    result = rank(job, MINE | {"REST"}, "backend", 0)
+    assert 0.35 <= result.score < 0.65
+    assert rank(job, MINE | {"REST"}, "admin", 0).score >= 0.35
+
+
+def test_missing_programming_language_limits_fit():
+    req = groups({"Go", "SQL", "Docker", "React"})
+    assert score(required=req).score < 0.5
+    assert score(required=req + (frozenset({"Python", "Ruby"}),)).score >= 0.65
+
+
+def test_one_alternative_cannot_supply_three_independent_signals():
+    job = JobSignals("Systems Engineer", (frozenset({"Python", "SQL", "REST"}),))
+    assert rank(job, MINE | {"REST"}, "backend", 0).score < 0.35

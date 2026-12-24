@@ -10,15 +10,16 @@ PATTERNS = {
     "admin": r"sysadmin|systems? admin(?:istrator|istration)?|windows admin(?:istrator)?|linux admin(?:istrator)?|it systems? engineer",
     "fullstack": r"full[- ]?stack",
     "frontend": r"front[- ]?end|ui engineer",
-    "backend": r"back[- ]?end|api (?:engineer|developer)|server.side",
-    "infra": r"systems? engineer|devops|site reliability|sre|infrastructure|platform engineer",
+    "backend": r"back[- ]?end|api (?:engineer|developer)|server[- ]side",
+    "systems": r"systems? engineer",
+    "infra": r"devops|site reliability|sre|infrastructure|platform engineer",
     "data": r"data (?:scientist|engineer|analyst)|machine learning|ml engineer",
     "security": r"security|soc analyst",
 }
 RULES = {k: re.compile(rf"\b(?:{v})\b", re.I) for k, v in PATTERNS.items()}
 NEIGHBORS = {
-    "backend": {"infra", "fullstack"},
-    "admin": {"infra", "support"},
+    "backend": {"fullstack"},
+    "admin": {"infra", "systems", "support"},
     "frontend": {"fullstack"},
 }
 ADMIN_TITLES = [

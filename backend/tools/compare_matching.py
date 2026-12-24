@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from app.services.matching_v2_services import JobSignals, rank
+from app.services.matching_v2_services import JobSignals, rank, tier_v2
 from app.services.occupations_services import eligible_title, family
 from app.services.scoring_services import idf_weights, top_matches
 from app.services.skills_services import default_tagger
@@ -65,11 +65,30 @@ def compare(rows, target, mine, years):
     }
 
 
+def show_examples(years):
+    tagger = default_tagger()
+    mine = tagger.expand(tagger.tag(PROFILES["backend"]))
+    for line in FIXTURE.with_name("career_examples.jsonl").read_text().splitlines():
+        row = json.loads(line)
+        result = rank(signals(row), mine, "backend", years)
+        status = "Excluded"
+        if result:
+            why = ", ".join(result.reasons)
+            status = f"{result.score:.3f} {tier_v2(result.score)} {why}".strip()
+        print(f"{row['co']} | {status} | {row['url']}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--examples", action="store_true", help="Inspect eight additional technical profiles")
     parser.add_argument("--show", action="store_true")
     parser.add_argument("--years", type=int, default=2)
     args = parser.parse_args()
+    if args.years < 0:
+        parser.error("years must be nonnegative")
+    if args.examples:
+        show_examples(args.years)
+        return
     rows = [json.loads(line) for line in FIXTURE.read_text().splitlines()]
     tagger = default_tagger()
     for target, profile in PROFILES.items():

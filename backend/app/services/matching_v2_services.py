@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.services.career_fit_services import backend_stack, career_limits, experience_gap
 from app.services.occupations_services import family, relevance
 
 type Groups = tuple[frozenset[str], ...]
@@ -34,7 +35,7 @@ def rank(job: JobSignals, mine: set[str], target: str, years: int | None) -> Res
     """Each group represents alternatives. Only confirmed mandatory groups veto."""
     if any(not (group & mine) for group in job.mandatory):
         return None
-    gap = None if years is None or job.years is None else max(0, job.years - years)
+    gap = experience_gap(job, years)
     if gap is not None and gap >= 4 and not job.soft:
         return None
     skills = coverage(job.required or job.mandatory or job.core, mine)
@@ -42,11 +43,14 @@ def rank(job: JobSignals, mine: set[str], target: str, years: int | None) -> Res
         return None
     actual = family(job.title)
     role = relevance(target, actual)
+    if target == "backend" and actual in {"infra", "systems"} and backend_stack(job.required, mine):
+        role = 0.5
     core = coverage(job.core, mine)
     exp = None if gap is None else max(0, 1 - gap * (0.15 if job.soft else 0.3))
     parts = [(35, skills), (30, role), (20, exp), (10, core), (5, coverage(job.preferred, mine))]
     score = sum(w * v for w, v in parts if v is not None) / sum(w for w, v in parts if v is not None)
     limits = _limits(role, skills, core, gap, job.soft, len(job.required))
+    limits.update(career_limits(job, mine, target, years, role, skills))
     return Result(round(min([score, *limits.values()]), 4), actual, skills, tuple(limits))
 
 

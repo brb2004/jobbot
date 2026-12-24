@@ -5,6 +5,7 @@ Run from the backend directory with Python 3.12.
 ```sh
 python -m tools.compare_matching --show
 python -m tools.compare_matching --years 0 --show
+python -m tools.compare_matching --years 0 --examples
 python -m pytest -q tests/test_matching_v2.py tests/test_scoring.py
 ```
 
@@ -14,14 +15,22 @@ The dashboard, digest and stored scores still use v1. This experiment runs entir
 
 Each cell counts titles assigned to the target family among the first ten returned jobs. The denominator shrinks if fewer results survive. This measures title alignment only. The same classifier helps rank and count titles, so these numbers cannot establish accuracy or hiring outcomes.
 
-| Synthetic profile | Experience | Current | Title change alone | Full experiment |
-| --- | ---: | ---: | ---: | ---: |
-| Backend | 0 | 1/10 | 1/10 | 3/7 |
-| Admin | 0 | 0/10 | 9/10 | 8/10 |
-| Backend | 2 | 1/10 | 1/10 | 5/10 |
-| Admin | 2 | 0/10 | 8/10 | 10/10 |
+| Synthetic profile | Experience | Current | Title change alone | Initial v2 | Revised v2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Backend | 0 | 1/10 | 1/10 | 3/7 | 4/7 |
+| Admin | 0 | 0/10 | 9/10 | 8/10 | 8/10 |
+| Backend | 2 | 1/10 | 1/10 | 5/10 | 6/10 |
+| Admin | 2 | 0/10 | 8/10 | 10/10 | 10/10 |
 
 Most of the administrator improvement comes from admitting administrator titles. At zero years this smaller change beats the full experiment on the title metric. The backend profile still has limited coverage. Keep the experiment offline until independent relevance judgments support a change.
+
+## Entry-level checks
+
+The revised zero-year backend results replace a general Systems Engineer posting with Backend Engineer - Infrastructure. One adjacent full-stack role and six stretches remain. For two years of experience, the revised scorer returns 13 roles overall, down from 14. The initial v2 column records commit 631265f. The 100 postings and synthetic profiles did not change.
+
+* Generic systems and infrastructure roles need evidence of a shared programming language, server technology and database in separate groups to appear for backend. A backend posting with ten or more groups and that evidence can remain a stretch at 20–24% coverage.
+* A junior title fills in missing experience only. Stated requirements take precedence. For zero years, explicit two- and three-year requirements cap scores at 0.49 and 0.45 respectively. Senior titles receive an additional ceiling when the implied gap reaches three years. Missing all listed programming languages caps a development role at stretch.
+* The examples command separately scores eight more public postings using manually summarized technical criteria and source URLs. At zero years, D3 reaches Excellent, Affirm stays hidden with one of five groups covered, Wurl stays a stretch and both senior controls are excluded. These examples were inspected during development. They omit some qualifications, including internship history, location and graduation windows, so even a perfect technical score needs review.
 
 ## Inputs and limitations
 
